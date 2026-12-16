@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PDF Extraction Project</title>
+  <style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; color: #1f2933; background: #f8fafc; }
+
+#topbar { height: 44px; display: flex; align-items: stretch; gap: 4px; padding: 0 16px; background: #102a43; color: #fff; }
+#topbar .brand { display: flex; align-items: center; font-weight: 600; font-size: 15px; margin-right: 24px; }
+#topbar .tab { display: flex; align-items: center; padding: 0 16px; color: #bcccdc; text-decoration: none; border-bottom: 3px solid transparent; }
+#topbar .tab:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+#topbar .tab.active { color: #fff; border-bottom-color: #47a3f3; }
+
+.pane { display: none; height: calc(100% - 44px); }
+.pane.active { display: block; }
+.pane.scroll { overflow: auto; }
+.pane iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+.page-body { max-width: 1080px; margin: 0 auto; padding: 28px 24px 60px; }
+.page-body.wide { max-width: 1300px; }
+h1 { font-size: 26px; margin: 0 0 8px; }
+h2 { font-size: 18px; margin: 32px 0 10px; }
+h3 { font-size: 15px; margin: 0 0 6px; }
+.lead { font-size: 15px; color: #486581; max-width: 860px; }
+.muted { color: #7b8794; font-size: 12.5px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 20px; }
+.card { background: #fff; border: 1px solid #d9e2ec; border-radius: 8px; padding: 14px 16px; }
+.card .value { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.card .label { color: #52606d; font-size: 12.5px; margin-top: 2px; }
+.card.accent { border-color: #47a3f3; background: #f0f7ff; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.box.chosen { border-color: #47a3f3; background: #f0f7ff; }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; color: #0b4fb3; background: #dbeafe; border-radius: 10px;
+        padding: 1px 8px; margin-left: 4px; vertical-align: middle; }
+
+.arch { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 34px; margin-top: 8px; }
+.arch .node { position: relative; background: #fff; border: 1px solid #d9e2ec; border-radius: 8px; padding: 10px 12px 12px;
+              font-size: 12.5px; color: #52606d; line-height: 1.45; }
+.arch .node b { display: block; color: #1f2933; font-size: 14px; margin-bottom: 2px; }
+.arch .node .n { float: right; color: #9aa5b1; font-size: 11px; }
+.arch .node:not(:nth-child(4n))::after { content: "→"; position: absolute; right: -26px; top: 50%; transform: translateY(-50%);
+                                         color: #47a3f3; font-size: 20px; font-weight: 700; }
+.arch .node:nth-child(4)::before { content: "↓ continues below"; position: absolute; bottom: -18px; right: 6px; font-size: 11px; color: #47a3f3; }
+.arch .node.llm { border-color: #47a3f3; background: #f0f7ff; }
+.arch .node.out { border-color: #3f9142; background: #f0fff4; }
+
+.chart h3 { margin-bottom: 12px; }
+.chart-set { margin: 14px 0 8px; color: #334e68; }
+.chart-row { display: grid; grid-template-columns: 118px 1fr 64px; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 12.5px; }
+.chart-row .name { color: #52606d; }
+.chart-row.final .name { color: #0b4fb3; font-weight: 600; }
+.chart-row .track { height: 16px; background: #f0f4f8; border-radius: 3px; overflow: hidden; }
+.chart-row .track i { display: block; height: 100%; border-radius: 3px; }
+.chart-row .track i.c0 { background: #9fb3c8; }
+.chart-row .track i.c1 { background: #bcccdc; }
+.chart-row .track i.c2 { background: #1f6feb; }
+.chart-row .val { text-align: right; font-variant-numeric: tabular-nums; }
+.box { background: #fff; border: 1px solid #d9e2ec; border-radius: 8px; padding: 16px 18px; }
+.box p { margin: 0 0 8px; line-height: 1.5; }
+a.box.link { color: inherit; text-decoration: none; position: relative; transition: border-color 0.15s, box-shadow 0.15s; }
+a.box.link:hover { border-color: #47a3f3; box-shadow: 0 2px 10px rgba(16, 42, 67, 0.12); }
+.step { display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%;
+        background: #102a43; color: #fff; font-size: 12px; margin-bottom: 8px; }
+.more { color: #0b69c7; font-size: 13px; }
+.findings li { margin-bottom: 8px; line-height: 1.5; }
+
+table.plain { border-collapse: collapse; width: 100%; margin-bottom: 8px; }
+table.plain td { border: 1px solid #eef2f7; padding: 6px 8px; }
+
+table.data { border-collapse: collapse; width: 100%; background: #fff; border: 1px solid #d9e2ec; border-radius: 8px; }
+table.data th { text-align: left; font-weight: 600; color: #52606d; background: #f0f4f8; padding: 8px 10px; border-bottom: 2px solid #d9e2ec; font-size: 12.5px; }
+table.data td { padding: 7px 10px; border-bottom: 1px solid #eef2f7; font-variant-numeric: tabular-nums; }
+table.data tr.total td { font-weight: 600; border-top: 2px solid #d9e2ec; background: #f8fafc; }
+table.data td.num { text-align: right; }
+td.best { font-weight: 700; color: #116329; }
+td.ceiling { color: #7b8794; font-style: italic; }
+.bar { position: relative; min-width: 90px; }
+.bar span { position: relative; z-index: 1; }
+.bar i { position: absolute; left: 0; top: 4px; bottom: 4px; background: rgba(71, 163, 243, 0.18); border-radius: 2px; }
+.bar.current i { background: rgba(31, 111, 235, 0.32); }
+th.current { color: #0b4fb3 !important; }
+.flag-title { color: #8250df; }
+
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Can an AI find 8 facts in a long, scanned charity report? Ask 50 real reports and see its proof.">
+<meta property="og:title" content="PDF Extraction Project">
+<meta property="og:description" content="Can an AI find 8 facts in a long, scanned charity report? Ask 50 real reports and see its proof.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a5bd8'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h8' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="static/theme.css">
+<link rel="stylesheet" href="static/documents.css">
+</head>
+<body>
+  <nav id="topbar">
+    <span class="brand">PDF Extraction Project</span>
+    <a class="tab" data-tab="overview" href="#overview">Overview</a>
+    <a class="tab" data-tab="accuracy" href="#accuracy">Accuracy &amp; benchmarks</a>
+    <a class="tab" data-tab="documents" href="#documents">Documents</a>
+    <a class="tab repo" id="repoLink" href="https://github.com/Kangsterr/PDF_extraction_using_LLM" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+
+  <section id="tab-overview" class="pane scroll">
+    <div class="page-body">
+      <h1>Pulling key facts out of PDF reports</h1>
+      <p class="lead">We compared hand-written <b>regex</b> rules with an <b>LLM</b> (Claude Sonnet 5.5) at finding 8 facts in long, scanned PDFs. It was built and tested with Kleister-Charity, a public set of UK charity annual reports.</p>
+
+      <div class="cards" id="headline"></div>
+
+      <h2>The task</h2>
+      <div class="grid2">
+        <div class="box">
+          <h3>Input</h3>
+          <p>Annual reports and financial statements filed with the Charity Commission for England and Wales: scanned PDFs,
+            often 20–60 pages, with tables, signatures and several addresses (charity, auditor, bank, solicitor).</p>
+          <p>The dataset provides OCR text from <b>Textract</b>, <b>Tesseract</b> and <b>djvu</b>. Prompts and rules are developed
+            on the train split; dev-0 (440 documents) is the test set, run once at the end.</p>
+        </div>
+        <div class="box">
+          <h3>Output: 8 fields</h3>
+          <table class="plain">
+            <tr><td>Charity name</td><td>Charity number</td></tr>
+            <tr><td>Street line</td><td>Post town</td></tr>
+            <tr><td>Postcode</td><td>Report date (year end)</td></tr>
+            <tr><td>Income (£)</td><td>Spending (£)</td></tr>
+          </table>
+          <p class="muted">Scored by micro F1 over all field values against the gold answers.</p>
+        </div>
+      </div>
+
+      <h2>How we built it with Kleister-Charity</h2>
+      <p class="lead">To build a PDF extractor you need real documents and the right answers to check against.
+        <a href="https://github.com/applicaai/kleister-charity">Kleister-Charity</a> is a public dataset that has both.</p>
+      <ol class="built">
+        <li><h3>Got real PDFs with known answers</h3><p>Charity reports and the 8 facts for each one: 1,729 reports to learn from and 440 kept aside as a final test.</p></li>
+        <li><h3>Wrote simple rules first</h3><p>Regex rules look for phrases like "Total income". They gave us a score to beat: 0.764 on the test reports.</p></li>
+        <li><h3>Tried an LLM three ways</h3><p>Sending only the best-looking parts of a report sometimes missed the right page. Sending the whole report worked best.</p></li>
+        <li><h3>Read the mistakes, improved the prompt</h3><p>We added rules for streets, post towns and charities that changed number, and made the AI quote its proof.</p></li>
+        <li><h3>Ran the final test once</h3><p>On the 440 reports kept aside, the LLM scored 0.897. You can ask 50 of those reports yourself in <a href="#documents">Documents</a>.</p></li>
+      </ol>
+
+      <h2>Approaches</h2>
+      <div class="grid4">
+        <div class="box">
+          <span class="step">1</span>
+          <h3>Regex</h3>
+          <p>Hand-written rules per field on the Textract text: keyword anchors, a scored postcode choice with a postcode →
+            post-town lookup, and the "Total income / expenditure" table rows.</p>
+        </div>
+        <div class="box">
+          <span class="step">2</span>
+          <h3>LLM, chunks, 2 calls</h3>
+          <p>The text is cut into chunks and the best keyword-matching ones are sent in two calls: one for name, number, address
+            and date, one for income and spending.</p>
+        </div>
+        <div class="box">
+          <span class="step">3</span>
+          <h3>LLM, chunks, 1 call</h3>
+          <p>The same chunk selection in a single call for all 8 fields: about 40% fewer tokens, but answers are lost when the
+            right page isn't among the chunks.</p>
+        </div>
+        <div class="box chosen">
+          <span class="step">4</span>
+          <h3>LLM v3, whole document <span class="pill">final</span></h3>
+          <p>The whole Textract text in one call with all 8 field rules; every answer must quote its evidence, which is checked
+            against the text before the value is normalised.</p>
+        </div>
+      </div>
+      <p class="muted">Compared on the same tuning documents, then the final approach was run once on the test set:
+        <a href="#accuracy">see the numbers →</a></p>
+
+      <h2>The 3 LLM approaches compared</h2>
+      <div class="grid2">
+        <div class="box"><h3>Train</h3><p class="vb-sub">Tuning reports</p><div id="llmCompareTrain"></div></div>
+        <div class="box"><h3>Test</h3><p class="vb-sub">440 dev-0 reports</p><div id="llmCompareTest"></div></div>
+      </div>
+      <p class="muted">Score, tokens and time are different units, so each group has its own scale. Compare bars within a group, or the same
+        group between the two graphs. Tokens and time are per report.</p>
+      <p class="muted">Micro F1: exact match. Tokens: input tokens per document, estimated as characters / 4 plus the ~5,500-token
+        system prompt. Time: seconds per document with 3 documents processed in parallel; measured per document for the chunk
+        approaches on test, estimated from when each reply arrived otherwise. Times depend on how busy the model was.</p>
+
+      <h2>Architecture of the final approach (LLM v3)</h2>
+      <svg class="ad" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 662" role="img" aria-labelledby="adTitle adDesc">
+<title id="adTitle">Architecture of the final approach</title>
+<desc id="adDesc">The report text and the rules go to Claude in one prompt. Claude returns a value and a quote for each fact. Each answer is looked up in the report text: if it is there it is tidied up and becomes one of the 8 facts, if not it is dropped. The facts are then compared with the known answers.</desc>
+<style>
+.ad text{font-family:"Hanken Grotesk",-apple-system,"Segoe UI",Arial,sans-serif;fill:#111}
+.ad .t{font-size:19px;font-weight:600;letter-spacing:-.3px}.ad .b{font-size:14.5px;fill:#445}.ad .e{font-size:13.5px;font-weight:600;fill:#0a5bd8}
+.ad .l{font-size:14.5px;font-weight:600;fill:#0a5bd8}.ad .k{font-size:14px;fill:#445}
+.ad .data rect{fill:#fff;stroke:#7d97ad;stroke-width:1.6;stroke-dasharray:6 5}.ad .code rect{fill:#dff1ff}
+.ad .model rect,.ad .out rect{fill:#0a5bd8}.ad .model text,.ad .out text{fill:#fff}
+.ad .drop rect{fill:#fdebe7}.ad .drop .t{fill:#b5371f}
+.ad .a{fill:none;stroke:#111;stroke-width:2}
+</style>
+<defs><marker id="adHead" markerWidth="9" markerHeight="10" refX="6" refY="5" orient="auto"><path d="M0 0L8 5L0 10Z" fill="#111"/></marker></defs>
+<rect width="1080" height="662" rx="24" fill="#fff"/>
+<g class="data"><rect x="30" y="32" width="24" height="16" rx="5"/></g><text class="k" x="63" y="45">from the Kleister-Charity dataset</text>
+<g class="code"><rect x="298" y="32" width="24" height="16" rx="5"/></g><text class="k" x="331" y="45">our code</text>
+<g class="model"><rect x="410" y="32" width="24" height="16" rx="5"/></g><text class="k" x="443" y="45">the AI model, and the result</text>
+<path class="a" d="M220 152H262" marker-end="url(#adHead)"/>
+<path class="a" d="M480 152H522" marker-end="url(#adHead)"/>
+<path class="a" d="M750 152H792" marker-end="url(#adHead)"/>
+<path class="a" d="M925 220V282" marker-end="url(#adHead)"/>
+<path class="a" d="M800 358H758" marker-end="url(#adHead)"/>
+<path class="a" d="M375 220V282" marker-end="url(#adHead)"/>
+<text class="l" x="387" y="256">look it up</text>
+<path class="a" d="M270 358H228" marker-end="url(#adHead)"/>
+<text class="l" x="238" y="346">no</text>
+<path class="a" d="M375 426V488" marker-end="url(#adHead)"/>
+<text class="l" x="387" y="462">yes</text>
+<path class="a" d="M480 564H522" marker-end="url(#adHead)"/>
+<path class="a" d="M750 564H792" marker-end="url(#adHead)"/>
+<g class="data"><rect x="30" y="84" width="190" height="136" rx="18"/><text class="t" x="48" y="118">Charity report</text>
+<text class="b" x="48" y="143">PDF, often 20–60 pages</text>
+</g>
+<g class="data"><rect x="270" y="84" width="210" height="136" rx="18"/><text class="t" x="288" y="118">Report text</text>
+<text class="b" x="288" y="143">All pages as text, read by</text>
+<text class="b" x="288" y="163">Amazon Textract (OCR)</text>
+<text class="e" x="288" y="202">Total incoming resources</text>
+</g>
+<g class="code"><rect x="530" y="84" width="220" height="136" rx="18"/><text class="t" x="548" y="118">Prompt v3</text>
+<text class="b" x="548" y="143">Rules for the 8 facts,</text>
+<text class="b" x="548" y="163">then the whole report text</text>
+<text class="e" x="548" y="202">“copied exactly from the text”</text>
+</g>
+<g class="model"><rect x="800" y="84" width="250" height="136" rx="18"/><text class="t" x="818" y="118">Claude Sonnet 5.5</text>
+<text class="b" x="818" y="143">Thinks, then answers all 8</text>
+<text class="b" x="818" y="163">facts in one call</text>
+</g>
+<g class="code"><rect x="800" y="290" width="250" height="136" rx="18"/><text class="t" x="818" y="324">Answer + quote</text>
+<text class="b" x="818" y="349">JSON: a value and its</text>
+<text class="b" x="818" y="369">evidence for each fact</text>
+<text class="e" x="818" y="408">98159, “Total incoming…”</text>
+</g>
+<g class="code"><rect x="270" y="290" width="480" height="136" rx="18"/><text class="t" x="288" y="324">Evidence check</text>
+<text class="b" x="288" y="349">Is the quote, or the value itself, really in the report text?</text>
+<text class="b" x="288" y="369">Amounts are compared as numbers.</text>
+<text class="e" x="288" y="408">98,159 is in the text</text>
+</g>
+<g class="drop"><rect x="30" y="290" width="190" height="136" rx="18"/><text class="t" x="48" y="324">Dropped</text>
+<text class="b" x="48" y="349">No proof, so it counts</text>
+<text class="b" x="48" y="369">as no answer</text>
+</g>
+<g class="code"><rect x="270" y="496" width="210" height="136" rx="18"/><text class="t" x="288" y="530">Tidy up</text>
+<text class="b" x="288" y="555">Same format for every</text>
+<text class="b" x="288" y="575">amount, date and postcode</text>
+<text class="e" x="288" y="614">98159 → 98159.00</text>
+</g>
+<g class="out"><rect x="530" y="496" width="220" height="136" rx="18"/><text class="t" x="548" y="530">8 facts</text>
+<text class="b" x="548" y="555">Name, number, street, town,</text>
+<text class="b" x="548" y="575">postcode, income,</text>
+<text class="b" x="548" y="595">spending, year end</text>
+</g>
+<g class="data"><rect x="800" y="496" width="250" height="136" rx="18"/><text class="t" x="818" y="530">Compare with the</text>
+<text class="t" x="818" y="553">known answers</text>
+<text class="b" x="818" y="575">Only an exact match counts</text>
+<text class="e" x="818" y="614">0.897 F1 on 440 test reports</text>
+</g>
+</svg>
+<div class="arch">
+        <div class="node"><span class="n">1</span><b>Scanned report</b>PDF, 20–60 pages</div>
+        <div class="node"><span class="n">2</span><b>OCR text</b>Textract text from the dataset, whole document</div>
+        <div class="node"><span class="n">3</span><b>Prompt v3</b>8 field definitions and rules (charity's own address, new CIO number, street and
+          post-town rules, total-funds column, £000) + the text</div>
+        <div class="node llm"><span class="n">4</span><b>LLM call</b>Claude Sonnet 5.5 with extended thinking; one call per document;
+          replies cached</div>
+        <div class="node"><span class="n">5</span><b>JSON reply</b>value + quoted evidence per field; the last JSON object is used</div>
+        <div class="node"><span class="n">6</span><b>Evidence check</b>value or quote must be printed in the text (amounts as numbers);
+          a dropped value is rescued if printed</div>
+        <div class="node"><span class="n">7</span><b>Normalise</b>schema: upper case, postcode format, ISO date, £ with 2 decimals;
+          LIMITED → LTD, &amp; → AND</div>
+        <div class="node out"><span class="n">8</span><b>8 fields</b>Kleister format, scored against the gold answers</div>
+      </div>
+      <p class="muted">No regex fallback. About 17k input tokens per document (≈ $0.05 at the public list price).</p>
+
+      <h2>What we learned</h2>
+      <ul class="findings">
+        <li><b>On the held-out test set (dev-0, run once) the LLM scores micro F1 0.897</b>, against 0.764 for the regex.
+          The ceiling is 0.909, so the LLM is within 0.012 of the most a method reading the Textract text can get.</li>
+        <li><b>The LLM beats the regex on all 8 fields of the test set</b>, most on charity name (0.80 vs 0.47), income and
+          spending (0.87 / 0.88 vs 0.63 / 0.69) and street (0.79 vs 0.64). Number and date are close (both methods above 0.92).</li>
+        <li><b>The results hold from train to test</b>: LLM 0.854 on train, 0.897 on test; regex 0.736 and 0.764. Both are higher
+          on test because its gold is cleaner (ceiling 0.909 vs 0.865).</li>
+        <li><b>Sending the whole document beats chunk selection</b> (0.836 vs 0.820 for 2 calls and 0.801 for 1 call, tuning
+          sample) at about the cost of the 2-call version, because chunk selection sometimes drops the page with the answer.</li>
+        <li><b>Most remaining errors are not in the document</b>: 9% of test gold values are not printed in the report text
+          at all (register data: another address, the full register name); they explain 174 of the 408 LLM errors on the test set.</li>
+        <li><b>Small things matter</b>: a rule for charities that re-registered as a CIO, a looser evidence check, and parsing
+          the model's "Correction:" replies each recovered values.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="tab-accuracy" class="pane scroll">
+    <div class="page-body wide">
+      <h1>Accuracy &amp; benchmarks</h1>
+      <p class="lead" id="accIntro"></p>
+      <div class="cards" id="accCards"></div>
+
+      <h2>Train and test: regex vs LLM</h2>
+      <p class="muted">F1 per field. <b>Train</b>: tuning documents where the prompt was developed. <b>Test</b>: dev-0, run
+        once; the regex is the same code as on train. All scores are exact match on the normalised values (official Kleister style).</p>
+      <div id="finalTable"></div>
+
+      <h2>Approach comparison: F1 per field (tuning sample)</h2>
+      <p class="muted">Same documents for every column; "LLM, whole document" is the final approach. <b>Ceiling</b> = share of
+        gold values that appear in the Textract text at all;
+        The ceiling needs an exact match, so a model that repairs OCR damage (e.g. a postcode read as "LA233 23 3HE") can score above it.</p>
+      <div id="f1Table"></div>
+
+      <h2>LLM vs regex: recall and precision (test set, dev-0)</h2>
+      <div id="prTable"></div>
+
+      <h2>Disputed gold values <span class="flag-title">⚑</span> (test set, dev-0)</h2>
+      <p class="muted">Gold values the LLM disagrees with where the report supports the LLM's answer or doesn't contain the gold
+        value at all: e.g. the gold address is the treasurer's or a contact person's, or a register address not printed in the
+        report; the gold name is the register form; the gold rounds pence. Flagged by rules in the notebook (the ⚑ marks on the
+        Documents tab are the same rules on the tuning documents). <b>Caution:</b> only gold values that disagree with the LLM can be flagged, so the score without them
+        favours the LLM; read it as "how often the LLM matches the report", not as a benchmark score.</p>
+      <div class="grid2">
+        <div id="issueTable"></div>
+        <div id="adjustedTable"></div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <h2>What the remaining LLM errors are (test set)</h2>
+          <div id="errorTable"></div>
+        </div>
+        <div>
+          <h2>Size of what is sent (test set)</h2>
+          <p class="muted">One call per document with the whole Textract text. Input tokens estimated as characters / 4 plus
+            the ~5,500-token system prompt the deployment adds.</p>
+          <div id="costTable"></div>
+        </div>
+      </div>
+
+      <h2>Regex on all train documents</h2>
+      <div id="trainTable"></div>
+    </div>
+  </section>
+
+  <script>
+const BENCHMARKS = {"train_regex": {"documents": 1728, "scores": {"charity_name": {"gold": 1728.0, "predicted": 1724.0, "correct": 838.0, "accuracy": 0.485, "precision": 0.486, "f1": 0.486}, "charity_number": {"gold": 1723.0, "predicted": 1670.0, "correct": 1623.0, "accuracy": 0.942, "precision": 0.972, "f1": 0.957}, "address__street_line": {"gold": 1463.0, "predicted": 1395.0, "correct": 760.0, "accuracy": 0.519, "precision": 0.545, "f1": 0.532}, "address__post_town": {"gold": 1687.0, "predicted": 1655.0, "correct": 1402.0, "accuracy": 0.831, "precision": 0.847, "f1": 0.839}, "address__postcode": {"gold": 1695.0, "predicted": 1672.0, "correct": 1222.0, "accuracy": 0.721, "precision": 0.731, "f1": 0.726}, "income_annually_in_british_pounds": {"gold": 1710.0, "predicted": 1375.0, "correct": 949.0, "accuracy": 0.555, "precision": 0.69, "f1": 0.615}, "spending_annually_in_british_pounds": {"gold": 1705.0, "predicted": 1317.0, "correct": 984.0, "accuracy": 0.577, "precision": 0.747, "f1": 0.651}, "report_date": {"gold": 1726.0, "predicted": 1621.0, "correct": 1528.0, "accuracy": 0.885, "precision": 0.943, "f1": 0.913}, "ALL FIELDS (micro)": {"gold": 13437.0, "predicted": 12429.0, "correct": 9306.0, "accuracy": 0.693, "precision": 0.749, "f1": 0.72}}}, "tuning": {"documents": 49, "approaches": {"Regex": {"charity_name": {"gold": 49.0, "predicted": 49.0, "correct": 19.0, "accuracy": 0.388, "precision": 0.388, "f1": 0.388}, "charity_number": {"gold": 49.0, "predicted": 48.0, "correct": 46.0, "accuracy": 0.939, "precision": 0.958, "f1": 0.948}, "address__street_line": {"gold": 44.0, "predicted": 45.0, "correct": 27.0, "accuracy": 0.614, "precision": 0.6, "f1": 0.607}, "address__post_town": {"gold": 49.0, "predicted": 47.0, "correct": 41.0, "accuracy": 0.837, "precision": 0.872, "f1": 0.854}, "address__postcode": {"gold": 49.0, "predicted": 47.0, "correct": 35.0, "accuracy": 0.714, "precision": 0.745, "f1": 0.729}, "income_annually_in_british_pounds": {"gold": 49.0, "predicted": 42.0, "correct": 32.0, "accuracy": 0.653, "precision": 0.762, "f1": 0.703}, "spending_annually_in_british_pounds": {"gold": 49.0, "predicted": 40.0, "correct": 29.0, "accuracy": 0.592, "precision": 0.725, "f1": 0.652}, "report_date": {"gold": 49.0, "predicted": 47.0, "correct": 46.0, "accuracy": 0.939, "precision": 0.979, "f1": 0.958}, "ALL FIELDS (micro)": {"gold": 387.0, "predicted": 365.0, "correct": 275.0, "accuracy": 0.711, "precision": 0.753, "f1": 0.731}}, "LLM, 2 calls with chunks": {"charity_name": {"gold": 49.0, "predicted": 48.0, "correct": 34.0, "accuracy": 0.694, "precision": 0.708, "f1": 0.701}, "charity_number": {"gold": 49.0, "predicted": 46.0, "correct": 45.0, "accuracy": 0.918, "precision": 0.978, "f1": 0.947}, "address__street_line": {"gold": 44.0, "predicted": 46.0, "correct": 27.0, "accuracy": 0.614, "precision": 0.587, "f1": 0.6}, "address__post_town": {"gold": 49.0, "predicted": 46.0, "correct": 38.0, "accuracy": 0.776, "precision": 0.826, "f1": 0.8}, "address__postcode": {"gold": 49.0, "predicted": 44.0, "correct": 33.0, "accuracy": 0.673, "precision": 0.75, "f1": 0.71}, "income_annually_in_british_pounds": {"gold": 49.0, "predicted": 49.0, "correct": 44.0, "accuracy": 0.898, "precision": 0.898, "f1": 0.898}, "spending_annually_in_british_pounds": {"gold": 49.0, "predicted": 48.0, "correct": 43.0, "accuracy": 0.878, "precision": 0.896, "f1": 0.887}, "report_date": {"gold": 49.0, "predicted": 49.0, "correct": 49.0, "accuracy": 1.0, "precision": 1.0, "f1": 1.0}, "ALL FIELDS (micro)": {"gold": 387.0, "predicted": 376.0, "correct": 313.0, "accuracy": 0.809, "precision": 0.832, "f1": 0.82}}, "LLM, 1 call with chunks": {"charity_name": {"gold": 49.0, "predicted": 48.0, "correct": 34.0, "accuracy": 0.694, "precision": 0.708, "f1": 0.701}, "charity_number": {"gold": 49.0, "predicted": 46.0, "correct": 45.0, "accuracy": 0.918, "precision": 0.978, "f1": 0.947}, "address__street_line": {"gold": 44.0, "predicted": 44.0, "correct": 24.0, "accuracy": 0.545, "precision": 0.545, "f1": 0.545}, "address__post_town": {"gold": 49.0, "predicted": 43.0, "correct": 35.0, "accuracy": 0.714, "precision": 0.814, "f1": 0.761}, "address__postcode": {"gold": 49.0, "predicted": 43.0, "correct": 31.0, "accuracy": 0.633, "precision": 0.721, "f1": 0.674}, "income_annually_in_british_pounds": {"gold": 49.0, "predicted": 47.0, "correct": 42.0, "accuracy": 0.857, "precision": 0.894, "f1": 0.875}, "spending_annually_in_british_pounds": {"gold": 49.0, "predicted": 47.0, "correct": 42.0, "accuracy": 0.857, "precision": 0.894, "f1": 0.875}, "report_date": {"gold": 49.0, "predicted": 49.0, "correct": 49.0, "accuracy": 1.0, "precision": 1.0, "f1": 1.0}, "ALL FIELDS (micro)": {"gold": 387.0, "predicted": 367.0, "correct": 302.0, "accuracy": 0.78, "precision": 0.823, "f1": 0.801}}, "LLM, whole document": {"charity_name": {"gold": 49.0, "predicted": 49.0, "correct": 35.0, "accuracy": 0.714, "precision": 0.714, "f1": 0.714}, "charity_number": {"gold": 49.0, "predicted": 48.0, "correct": 48.0, "accuracy": 0.98, "precision": 1.0, "f1": 0.99}, "address__street_line": {"gold": 44.0, "predicted": 48.0, "correct": 29.0, "accuracy": 0.659, "precision": 0.604, "f1": 0.63}, "address__post_town": {"gold": 49.0, "predicted": 48.0, "correct": 40.0, "accuracy": 0.816, "precision": 0.833, "f1": 0.825}, "address__postcode": {"gold": 49.0, "predicted": 47.0, "correct": 35.0, "accuracy": 0.714, "precision": 0.745, "f1": 0.729}, "income_annually_in_british_pounds": {"gold": 49.0, "predicted": 49.0, "correct": 44.0, "accuracy": 0.898, "precision": 0.898, "f1": 0.898}, "spending_annually_in_british_pounds": {"gold": 49.0, "predicted": 48.0, "correct": 43.0, "accuracy": 0.878, "precision": 0.896, "f1": 0.887}, "report_date": {"gold": 49.0, "predicted": 49.0, "correct": 49.0, "accuracy": 1.0, "precision": 1.0, "f1": 1.0}, "ALL FIELDS (micro)": {"gold": 387.0, "predicted": 386.0, "correct": 323.0, "accuracy": 0.835, "precision": 0.837, "f1": 0.836}}}, "ceiling": {"charity_name": 0.776, "charity_number": 0.98, "address__street_line": 0.727, "address__post_town": 0.918, "address__postcode": 0.633, "income_annually_in_british_pounds": 0.918, "spending_annually_in_british_pounds": 0.959, "report_date": 1.0, "ALL FIELDS (micro)": 0.866}, "cost": {"LLM, 2 calls with chunks": {"LLM calls": 2.0, "characters sent (mean)": 14981.0, "characters sent (max)": 17935.0, "input tokens (mean, estimate)": 15489.0, "input tokens (max, estimate)": 16228.0, "input $ per 1,000 documents": 46.5}, "LLM, 1 call with chunks": {"LLM calls": 1.0, "characters sent (mean)": 13291.0, "characters sent (max)": 14999.0, "input tokens (mean, estimate)": 9433.0, "input tokens (max, estimate)": 9860.0, "input $ per 1,000 documents": 28.3}, "LLM, whole document": {"LLM calls": 1.0, "characters sent (mean)": 38008.0, "characters sent (max)": 159590.0, "input tokens (mean, estimate)": 15612.0, "input tokens (max, estimate)": 46008.0, "input $ per 1,000 documents": 46.8}}, "errors": {"gold not in Textract text": 45, "LLM picked wrong": 15, "answered a decoy key": 5, "pence / rounding only": 2, "wrong and dropped": 1, "LLM gave nothing": 1}, "gold_issues": {"gold address is not printed in the report (register address)": 31, "gold is the register form of the name, not printed in the report": 9, "gold is empty, but the report prints a value": 5, "gold is rounded to whole pounds; the report prints pence": 5, "gold value is not printed in the report": 3, "gold is the contact's address; the LLM gave the charity's own office": 3, "gold is the treasurer's address; the LLM gave the charity's own office": 3, "gold spelling differs from the report": 2, "gold leaves out the house number printed in the report": 1}, "without_disputed": {"Regex": {"charity_name": {"gold": 38.0, "predicted": 38.0, "correct": 18.0, "accuracy": 0.474, "precision": 0.474, "f1": 0.474}, "charity_number": {"gold": 48.0, "predicted": 48.0, "correct": 46.0, "accuracy": 0.958, "precision": 0.958, "f1": 0.958}, "address__street_line": {"gold": 29.0, "predicted": 26.0, "correct": 25.0, "accuracy": 0.862, "precision": 0.962, "f1": 0.909}, "address__post_town": {"gold": 40.0, "predicted": 39.0, "correct": 38.0, "accuracy": 0.95, "precision": 0.974, "f1": 0.962}, "address__postcode": {"gold": 35.0, "predicted": 35.0, "correct": 34.0, "accuracy": 0.971, "precision": 0.971, "f1": 0.971}, "income_annually_in_british_pounds": {"gold": 45.0, "predicted": 38.0, "correct": 32.0, "accuracy": 0.711, "precision": 0.842, "f1": 0.771}, "spending_annually_in_british_pounds": {"gold": 46.0, "predicted": 37.0, "correct": 29.0, "accuracy": 0.63, "precision": 0.784, "f1": 0.699}, "report_date": {"gold": 49.0, "predicted": 47.0, "correct": 46.0, "accuracy": 0.939, "precision": 0.979, "f1": 0.958}, "ALL FIELDS (micro)": {"gold": 330.0, "predicted": 308.0, "correct": 268.0, "accuracy": 0.812, "precision": 0.87, "f1": 0.84}}, "LLM, whole document": {"charity_name": {"gold": 38.0, "predicted": 38.0, "correct": 35.0, "accuracy": 0.921, "precision": 0.921, "f1": 0.921}, "charity_number": {"gold": 48.0, "predicted": 48.0, "correct": 48.0, "accuracy": 1.0, "precision": 1.0, "f1": 1.0}, "address__street_line": {"gold": 29.0, "predicted": 29.0, "correct": 29.0, "accuracy": 1.0, "precision": 1.0, "f1": 1.0}, "address__post_town": {"gold": 40.0, "predicted": 40.0, "correct": 40.0, "accuracy": 1.0, "precision": 1.0, "f1": 1.0}, "address__postcode": {"gold": 35.0, "predicted": 35.0, "correct": 35.0, "accuracy": 1.0, "precision": 1.0, "f1": 1.0}, "income_annually_in_british_pounds": {"gold": 45.0, "predicted": 45.0, "correct": 44.0, "accuracy": 0.978, "precision": 0.978, "f1": 0.978}, "spending_annually_in_british_pounds": {"gold": 46.0, "predicted": 45.0, "correct": 43.0, "accuracy": 0.935, "precision": 0.956, "f1": 0.945}, "report_date": {"gold": 49.0, "predicted": 49.0, "correct": 49.0, "accuracy": 1.0, "precision": 1.0, "f1": 1.0}, "ALL FIELDS (micro)": {"gold": 330.0, "predicted": 329.0, "correct": 323.0, "accuracy": 0.979, "precision": 0.982, "f1": 0.98}}}, "llm_compare": {"LLM, 2 calls with chunks": {"f1": 0.82, "tokens": 15489.0, "seconds": 11.9}, "LLM, 1 call with chunks": {"f1": 0.801, "tokens": 9433.0, "seconds": 6.2}, "LLM, whole document": {"f1": 0.836, "tokens": 15612.0, "seconds": 6.0}}}, "final": {"train": {"approaches": {"Regex": {"charity_name": {"gold": 300.0, "predicted": 300.0, "correct": 153.0, "accuracy": 0.51, "precision": 0.51, "f1": 0.51}, "charity_number": {"gold": 299.0, "predicted": 291.0, "correct": 282.0, "accuracy": 0.943, "precision": 0.969, "f1": 0.956}, "address__street_line": {"gold": 261.0, "predicted": 244.0, "correct": 157.0, "accuracy": 0.602, "precision": 0.643, "f1": 0.622}, "address__post_town": {"gold": 295.0, "predicted": 288.0, "correct": 248.0, "accuracy": 0.841, "precision": 0.861, "f1": 0.851}, "address__postcode": {"gold": 296.0, "predicted": 293.0, "correct": 219.0, "accuracy": 0.74, "precision": 0.747, "f1": 0.744}, "income_annually_in_british_pounds": {"gold": 300.0, "predicted": 242.0, "correct": 169.0, "accuracy": 0.563, "precision": 0.698, "f1": 0.624}, "spending_annually_in_british_pounds": {"gold": 298.0, "predicted": 234.0, "correct": 165.0, "accuracy": 0.554, "precision": 0.705, "f1": 0.62}, "report_date": {"gold": 300.0, "predicted": 282.0, "correct": 271.0, "accuracy": 0.903, "precision": 0.961, "f1": 0.931}, "ALL FIELDS (micro)": {"gold": 2349.0, "predicted": 2174.0, "correct": 1664.0, "accuracy": 0.708, "precision": 0.765, "f1": 0.736}}, "LLM": {"charity_name": {"gold": 300.0, "predicted": 298.0, "correct": 236.0, "accuracy": 0.787, "precision": 0.792, "f1": 0.789}, "charity_number": {"gold": 299.0, "predicted": 290.0, "correct": 288.0, "accuracy": 0.963, "precision": 0.993, "f1": 0.978}, "address__street_line": {"gold": 261.0, "predicted": 251.0, "correct": 174.0, "accuracy": 0.667, "precision": 0.693, "f1": 0.68}, "address__post_town": {"gold": 295.0, "predicted": 282.0, "correct": 256.0, "accuracy": 0.868, "precision": 0.908, "f1": 0.887}, "address__postcode": {"gold": 296.0, "predicted": 280.0, "correct": 239.0, "accuracy": 0.807, "precision": 0.854, "f1": 0.83}, "income_annually_in_british_pounds": {"gold": 300.0, "predicted": 287.0, "correct": 242.0, "accuracy": 0.807, "precision": 0.843, "f1": 0.825}, "spending_annually_in_british_pounds": {"gold": 298.0, "predicted": 281.0, "correct": 242.0, "accuracy": 0.812, "precision": 0.861, "f1": 0.836}, "report_date": {"gold": 300.0, "predicted": 298.0, "correct": 295.0, "accuracy": 0.983, "precision": 0.99, "f1": 0.987}, "ALL FIELDS (micro)": {"gold": 2349.0, "predicted": 2267.0, "correct": 1972.0, "accuracy": 0.84, "precision": 0.87, "f1": 0.854}}}, "ceiling": {"charity_name": 0.81, "charity_number": 0.959866220735786, "address__street_line": 0.7662835249042146, "address__post_town": 0.911864406779661, "address__postcode": 0.7094594594594594, "income_annually_in_british_pounds": 0.8833333333333333, "spending_annually_in_british_pounds": 0.8959731543624161, "report_date": 0.9666666666666667, "ALL FIELDS (micro)": 0.8646232439335888}}, "test": {"approaches": {"Regex": {"charity_name": {"gold": 440.0, "predicted": 440.0, "correct": 206.0, "accuracy": 0.468, "precision": 0.468, "f1": 0.468}, "charity_number": {"gold": 437.0, "predicted": 431.0, "correct": 426.0, "accuracy": 0.975, "precision": 0.988, "f1": 0.982}, "address__street_line": {"gold": 390.0, "predicted": 365.0, "correct": 243.0, "accuracy": 0.623, "precision": 0.666, "f1": 0.644}, "address__post_town": {"gold": 422.0, "predicted": 427.0, "correct": 384.0, "accuracy": 0.91, "precision": 0.899, "f1": 0.905}, "address__postcode": {"gold": 423.0, "predicted": 430.0, "correct": 360.0, "accuracy": 0.851, "precision": 0.837, "f1": 0.844}, "income_annually_in_british_pounds": {"gold": 434.0, "predicted": 358.0, "correct": 250.0, "accuracy": 0.576, "precision": 0.698, "f1": 0.631}, "spending_annually_in_british_pounds": {"gold": 433.0, "predicted": 340.0, "correct": 268.0, "accuracy": 0.619, "precision": 0.788, "f1": 0.693}, "report_date": {"gold": 440.0, "predicted": 429.0, "correct": 400.0, "accuracy": 0.909, "precision": 0.932, "f1": 0.921}, "ALL FIELDS (micro)": {"gold": 3419.0, "predicted": 3220.0, "correct": 2537.0, "accuracy": 0.742, "precision": 0.788, "f1": 0.764}}, "LLM": {"charity_name": {"gold": 440.0, "predicted": 438.0, "correct": 353.0, "accuracy": 0.802, "precision": 0.806, "f1": 0.804}, "charity_number": {"gold": 437.0, "predicted": 428.0, "correct": 426.0, "accuracy": 0.975, "precision": 0.995, "f1": 0.985}, "address__street_line": {"gold": 390.0, "predicted": 378.0, "correct": 304.0, "accuracy": 0.779, "precision": 0.804, "f1": 0.792}, "address__post_town": {"gold": 422.0, "predicted": 424.0, "correct": 398.0, "accuracy": 0.943, "precision": 0.939, "f1": 0.941}, "address__postcode": {"gold": 423.0, "predicted": 413.0, "correct": 384.0, "accuracy": 0.908, "precision": 0.93, "f1": 0.919}, "income_annually_in_british_pounds": {"gold": 434.0, "predicted": 418.0, "correct": 369.0, "accuracy": 0.85, "precision": 0.883, "f1": 0.866}, "spending_annually_in_british_pounds": {"gold": 433.0, "predicted": 419.0, "correct": 376.0, "accuracy": 0.868, "precision": 0.897, "f1": 0.883}, "report_date": {"gold": 440.0, "predicted": 438.0, "correct": 429.0, "accuracy": 0.975, "precision": 0.979, "f1": 0.977}, "ALL FIELDS (micro)": {"gold": 3419.0, "predicted": 3356.0, "correct": 3039.0, "accuracy": 0.889, "precision": 0.906, "f1": 0.897}}}, "ceiling": {"charity_name": 0.8295454545454546, "charity_number": 0.9794050343249427, "address__street_line": 0.9076923076923077, "address__post_town": 0.9691943127962085, "address__postcode": 0.7848699763593381, "income_annually_in_british_pounds": 0.9055299539170507, "spending_annually_in_british_pounds": 0.9214780600461894, "report_date": 0.9727272727272728, "ALL FIELDS (micro)": 0.9090377303305059}, "set": "dev-0", "documents": 440, "errors": {"gold not in Textract text": 174, "LLM picked wrong": 123, "answered a decoy key": 28, "LLM gave nothing": 24, "formatting only": 20, "no answer (call failed)": 15, "wrong and dropped": 12, "pence / rounding only": 8, "right but dropped by checks": 4}, "gold_issues": {"gold value is not printed in the report": 75, "gold address is not printed in the report (register address)": 63, "gold is empty, but the report prints a value": 28, "gold is the register form of the name, not printed in the report": 27, "gold is rounded to whole pounds; the report prints pence": 15, "gold spelling differs from the report": 7, "gold is the accountant's address; the LLM gave the charity's own office": 2}, "without_disputed": {"Regex": {"charity_name": {"gold": 408.0, "predicted": 408.0, "correct": 205.0, "accuracy": 0.502, "precision": 0.502, "f1": 0.502}, "charity_number": {"gold": 429.0, "predicted": 429.0, "correct": 426.0, "accuracy": 0.993, "precision": 0.993, "f1": 0.993}, "address__street_line": {"gold": 358.0, "predicted": 331.0, "correct": 243.0, "accuracy": 0.679, "precision": 0.734, "f1": 0.705}, "address__post_town": {"gold": 414.0, "predicted": 413.0, "correct": 381.0, "accuracy": 0.92, "precision": 0.923, "f1": 0.921}, "address__postcode": {"gold": 396.0, "predicted": 402.0, "correct": 355.0, "accuracy": 0.896, "precision": 0.883, "f1": 0.89}, "income_annually_in_british_pounds": {"gold": 393.0, "predicted": 330.0, "correct": 250.0, "accuracy": 0.636, "precision": 0.758, "f1": 0.692}, "spending_annually_in_british_pounds": {"gold": 399.0, "predicted": 319.0, "correct": 267.0, "accuracy": 0.669, "precision": 0.837, "f1": 0.744}, "report_date": {"gold": 433.0, "predicted": 422.0, "correct": 400.0, "accuracy": 0.924, "precision": 0.948, "f1": 0.936}, "ALL FIELDS (micro)": {"gold": 3230.0, "predicted": 3054.0, "correct": 2527.0, "accuracy": 0.782, "precision": 0.827, "f1": 0.804}}, "LLM": {"charity_name": {"gold": 408.0, "predicted": 406.0, "correct": 353.0, "accuracy": 0.865, "precision": 0.869, "f1": 0.867}, "charity_number": {"gold": 429.0, "predicted": 427.0, "correct": 426.0, "accuracy": 0.993, "precision": 0.998, "f1": 0.995}, "address__street_line": {"gold": 358.0, "predicted": 340.0, "correct": 304.0, "accuracy": 0.849, "precision": 0.894, "f1": 0.871}, "address__post_town": {"gold": 414.0, "predicted": 411.0, "correct": 398.0, "accuracy": 0.961, "precision": 0.968, "f1": 0.965}, "address__postcode": {"gold": 396.0, "predicted": 393.0, "correct": 384.0, "accuracy": 0.97, "precision": 0.977, "f1": 0.973}, "income_annually_in_british_pounds": {"gold": 393.0, "predicted": 383.0, "correct": 369.0, "accuracy": 0.939, "precision": 0.963, "f1": 0.951}, "spending_annually_in_british_pounds": {"gold": 399.0, "predicted": 389.0, "correct": 376.0, "accuracy": 0.942, "precision": 0.967, "f1": 0.954}, "report_date": {"gold": 433.0, "predicted": 431.0, "correct": 429.0, "accuracy": 0.991, "precision": 0.995, "f1": 0.993}, "ALL FIELDS (micro)": {"gold": 3230.0, "predicted": 3180.0, "correct": 3039.0, "accuracy": 0.941, "precision": 0.956, "f1": 0.948}}}, "size": {"LLM": {"LLM calls": 1, "characters sent (mean)": 46099.17954545454, "characters sent (max)": 245773.0, "input tokens (mean, estimate)": 17024.794886363637, "input tokens (max, estimate)": 66943.25, "input tokens, whole test set (estimate)": 7490909.75}}, "llm_compare": {"LLM, 2 calls with chunks": {"f1": 0.867, "seconds": 12.7, "tokens": 15453.82784090909}, "LLM, 1 call with chunks": {"f1": 0.86, "seconds": 6.3, "tokens": 9381.561363636363}, "LLM, whole document": {"f1": 0.897, "seconds": 11.6, "tokens": 17024.794886363637}}}}};
+const TABS = ["overview", "accuracy"];
+const FIELDS = ["charity_name", "charity_number", "address__street_line", "address__post_town", "address__postcode",
+                "income_annually_in_british_pounds", "spending_annually_in_british_pounds", "report_date"];
+const LABELS = {
+  charity_name: "Charity name", charity_number: "Charity number", address__street_line: "Street line",
+  address__post_town: "Post town", address__postcode: "Postcode", income_annually_in_british_pounds: "Income (£)",
+  spending_annually_in_british_pounds: "Spending (£)", report_date: "Report date", "ALL FIELDS (micro)": "All fields (micro)",
+};
+const CURRENT = "LLM, whole document";
+const ROWS = [...FIELDS, "ALL FIELDS (micro)"];
+const $ = (id) => document.getElementById(id);
+
+function el(tag, attrs = {}, text) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// ------------------------------------------------------------------ tabs
+
+function showTab() {
+  const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
+  for (const name of TABS) {
+    $(`tab-${name}`).classList.toggle("active", name === tab);
+  }
+  document.querySelectorAll("#topbar .tab").forEach((a) => a.classList.toggle("active", a.dataset.tab === tab));
+  const frame = $(`tab-${tab}`).querySelector("iframe");
+  if (frame && !frame.src) frame.src = frame.dataset.src;  // load each viewer once, on first visit; it keeps its state
+}
+
+// ------------------------------------------------------------------ numbers
+
+const fmt = (x) => x.toFixed(3);
+
+function card(value, label, accent = false) {
+  const c = el("div", { class: accent ? "card accent" : "card" });
+  c.append(el("div", { class: "value" }, value), el("div", { class: "label" }, label));
+  return c;
+}
+
+function table(headers, rows, totalLast = true) {
+  const t = el("table", { class: "data" });
+  const head = el("tr");
+  for (const h of headers) head.append(typeof h === "string" ? el("th", {}, h) : h);
+  t.append(head);
+  rows.forEach((cells, i) => {
+    const tr = el("tr", totalLast && i === rows.length - 1 ? { class: "total" } : {});
+    for (const c of cells) tr.append(c);
+    t.append(tr);
+  });
+  return t;
+}
+
+function td(text, cls) {
+  return el("td", cls ? { class: cls } : {}, text);
+}
+
+function barCell(value, best, current) {
+  const cell = el("td", { class: `bar${current ? " current" : ""}${best ? " best" : ""}` });
+  const fill = el("i");
+  fill.style.width = `${Math.round(value * 100)}%`;
+  cell.append(fill, el("span", {}, fmt(value)));
+  return cell;
+}
+
+function renderBenchmarks(b) {
+  const tune = b.tuning;
+  const names = Object.keys(tune.approaches);
+  const { train, test } = b.final;
+  const finalMicro = (block, name) => block.approaches[name]["ALL FIELDS (micro)"].f1;
+  const LLM = "LLM";
+
+  $("headline").replaceChildren(
+    card(fmt(finalMicro(test, LLM)), `LLM micro F1 on the test set (${test.set})`, true),
+    card(fmt(finalMicro(test, "Regex")), "Regex micro F1 on the test set"),
+    card(fmt(test.ceiling["ALL FIELDS (micro)"]), "Test ceiling: gold value present in the Textract text"),
+    card(fmt(finalMicro(train, LLM)), "LLM micro F1 on train"),
+  );
+
+  $("accIntro").textContent = "Train = tuning documents from the train split, where the prompt was developed. " +
+    `Test = ${test.set} (${test.documents} documents), run once with the frozen pipeline. ` +
+    "Further down: the approach comparison on a smaller tuning sample.";
+  $("accCards").replaceChildren(
+    card(fmt(finalMicro(test, LLM)), "LLM, test", true),
+    card(fmt(finalMicro(test, "Regex")), "Regex, test"),
+    card(`+${fmt(finalMicro(test, LLM) - finalMicro(test, "Regex"))}`, "LLM gain over regex, test"),
+    card(fmt(test.ceiling["ALL FIELDS (micro)"] - finalMicro(test, LLM)), "Gap left to the test ceiling"),
+  );
+  renderFinal(train, test, LLM);
+  renderCompare(tune.llm_compare, "llmCompareTrain");
+  renderCompare(test.llm_compare, "llmCompareTest");
+
+  const headers = ["Field", ...names.map((n) => (n === CURRENT ? el("th", { class: "current" }, n) : n)), "Ceiling"];
+  const f1Rows = ROWS.map((row) => {
+    const values = names.map((n) => tune.approaches[n][row].f1);
+    const best = Math.max(...values);
+    return [td(LABELS[row]), ...values.map((v, i) => barCell(v, v === best, names[i] === CURRENT)),
+            td(fmt(tune.ceiling[row]), "ceiling")];
+  });
+  $("f1Table").replaceChildren(table(headers, f1Rows));
+
+  const testScores = (name, row) => test.approaches[name][row];
+  const pr = (name, row, key) => td(fmt(testScores(name, row)[key]), "num");
+  $("prTable").replaceChildren(table(
+    ["Field", "Gold values", "Regex recall", "Regex precision", "LLM recall", "LLM precision", "LLM correct"],
+    ROWS.map((row) => [td(LABELS[row]), td(String(testScores(LLM, row).gold), "num"),
+                       pr("Regex", row, "accuracy"), pr("Regex", row, "precision"),
+                       pr(LLM, row, "accuracy"), pr(LLM, row, "precision"),
+                       td(String(testScores(LLM, row).correct), "num")]),
+  ));
+
+  const errors = Object.entries(test.errors);
+  const total = errors.reduce((s, [, n]) => s + n, 0);
+  $("errorTable").replaceChildren(table(["Cause", "Values", "Share"],
+    [...errors.map(([k, n]) => [td(k), td(String(n), "num"), td(`${Math.round((100 * n) / total)}%`, "num")]),
+     [td("Total"), td(String(total), "num"), td("100%", "num")]]));
+
+  const size = test.size[LLM];
+  const tok = (key) => td(Math.round(size[key]).toLocaleString(), "num");
+  $("costTable").replaceChildren(table(["", "Per document (mean)", "Per document (max)"], [
+    [td("LLM calls"), td(String(size["LLM calls"]), "num"), td(String(size["LLM calls"]), "num")],
+    [td("Characters sent"), tok("characters sent (mean)"), tok("characters sent (max)")],
+    [td("Input tokens (estimate)"), tok("input tokens (mean, estimate)"), tok("input tokens (max, estimate)")],
+    [td(`Input tokens, all ${test.documents} test documents`), tok("input tokens, whole test set (estimate)"), td("")],
+  ], false));
+
+  const issues = Object.entries(test.gold_issues || {});
+  const nIssues = issues.reduce((sum, [, n]) => sum + n, 0);
+  $("issueTable").replaceChildren(table(["Why the gold value is disputed", "Values"],
+    [...issues.map(([k, n]) => [td(k), td(String(n), "num")]), [td("Total"), td(String(nIssues), "num")]]));
+  const adj = test.without_disputed || {};
+  $("adjustedTable").replaceChildren(table(
+    ["Field", "Regex: all gold", "Regex: without disputed", "LLM: all gold", "LLM: without disputed"],
+    ROWS.map((row) => [td(LABELS[row]), td(fmt(test.approaches.Regex[row].f1), "num"), td(fmt(adj.Regex[row].f1), "num"),
+                       td(fmt(test.approaches[LLM][row].f1), "num"), td(fmt(adj[LLM][row].f1), "num")])));
+
+  const s = b.train_regex.scores;
+  $("trainTable").replaceChildren(table(["Field", "Gold values", "Predicted", "Correct", "Recall", "Precision", "F1"],
+    ROWS.map((row) => [td(LABELS[row]), td(String(s[row].gold), "num"), td(String(s[row].predicted), "num"),
+                       td(String(s[row].correct), "num"), td(fmt(s[row].accuracy), "num"),
+                       td(fmt(s[row].precision), "num"), td(fmt(s[row].f1), "num")])));
+}
+
+function renderCompare(compare, target) {
+  if (!compare) {
+    $(target).replaceChildren(el("p", { class: "muted" }, "Comparison data not available yet."));
+    return;
+  }
+  const names = Object.keys(compare);
+  const metrics = [
+    ["Micro F1 (higher is better)", "f1", (v) => v.toFixed(3)],
+    ["Input tokens per document", "tokens", (v) => Math.round(v).toLocaleString()],
+    ["Seconds per document", "seconds", (v) => `${v.toFixed(1)} s`],
+  ];
+  $(target).replaceChildren(...metrics.map(([title, key, show]) => {
+    const panel = el("div", { class: "box chart" });
+    panel.append(el("h3", {}, title));
+    const max = Math.max(...names.map((n) => compare[n][key]));
+    names.forEach((name, i) => {
+      const row = el("div", { class: `chart-row${name === CURRENT ? " final" : ""}` });
+      const track = el("div", { class: "track" });
+      const fill = el("i", { class: `c${i}` });
+      fill.style.width = `${(100 * compare[name][key]) / max}%`;
+      track.append(fill);
+      row.append(el("span", { class: "name" }, name.replace("LLM, ", "")), track, el("span", { class: "val" }, show(compare[name][key])));
+      panel.append(row);
+    });
+    return panel;
+  }));
+}
+
+function renderFinal(train, test, llm) {
+  const groups = [["Train", train], ["Test", test]];
+  const headers = ["Field"];
+  for (const [label, block] of groups) {
+    for (const name of Object.keys(block.approaches)) {
+      headers.push(name === llm ? el("th", { class: "current" }, `${label} · ${name}`) : `${label} · ${name}`);
+    }
+    headers.push(`${label} · ceiling`);
+  }
+  const rows = ROWS.map((key) => {
+    const cells = [td(LABELS[key])];
+    for (const [, block] of groups) {
+      const names = Object.keys(block.approaches);
+      const values = names.map((n) => block.approaches[n][key].f1);
+      const best = Math.max(...values);
+      cells.push(...values.map((v, i) => barCell(v, v === best, names[i] === llm)), td(fmt(block.ceiling[key]), "ceiling"));
+    }
+    return cells;
+  });
+  $("finalTable").replaceChildren(table(headers, rows));
+}
+
+window.addEventListener("hashchange", showTab);
+showTab();
+Promise.resolve(BENCHMARKS).then(renderBenchmarks)
+  .catch((e) => { $("accIntro").textContent = `Could not load the benchmarks: ${e.message}`; });
+
+</script>
+<section id="tab-documents" class="pane">
+  <div class="dx">
+    <aside class="dx-list">
+      <div class="dx-tools" id="dxCount"></div>
+      <ul id="dxDocs"></ul>
+    </aside>
+
+    <div class="dx-view">
+      <div class="dx-bar">
+        <div class="dx-seg" id="dxViews" role="group" aria-label="View">
+          <button data-view="pdf">PDF</button>
+          <button data-view="both">PDF + text</button>
+          <button data-view="text">Text the AI read</button>
+        </div>
+        <div class="dx-legend">
+          <span><i class="k-evidence"></i>what it quoted</span>
+          <span><i class="k-value"></i>its answer</span>
+          <span><i class="k-gold"></i>official record, if different</span>
+        </div>
+      </div>
+      <div class="dx-notice" id="dxNotice" hidden></div>
+      <div class="dx-panes" id="dxPanes">
+        <div class="dx-pdf" id="dxPdf"></div>
+        <div class="dx-text" id="dxText"><pre id="dxPre"></pre></div>
+      </div>
+    </div>
+
+    <aside class="dx-side">
+      <div id="dxHead"></div>
+      <div id="dxCards"></div>
+      <details><summary>The AI's full reply</summary><pre id="dxReply"></pre></details>
+      <details><summary>The prompt it was given</summary><pre id="dxPrompt"></pre></details>
+    </aside>
+  </div>
+</section>
+
+<script src="static/compare.js"></script>
+<script src="static/documents.js"></script>
+</body>
+</html>
