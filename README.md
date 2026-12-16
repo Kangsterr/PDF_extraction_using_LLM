@@ -32,13 +32,7 @@ with this project's own scorer, so they are not an official leaderboard result.
 | `notebooks/llm_pipeline.ipynb` | Prompt, evidence check, cleaning and scoring |
 | `notebooks/regex_extraction.ipynb` | The regex baseline |
 
-To open the website on your own computer:
 
-```bash
-python3 -m http.server 8000 --directory docs
-```
-
-Then go to http://localhost:8000.
 
 ## Data
 
