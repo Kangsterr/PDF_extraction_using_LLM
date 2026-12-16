@@ -1,4 +1,4 @@
-# PDF Extraction Project
+# PDF Extraction using LLM
 
 Can an AI find 8 facts in a long, scanned PDF, and prove where it found them?
 
