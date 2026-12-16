@@ -1,13 +1,12 @@
-// Documents tab. Runs after the script of kleister_overview_accuracy.html and reuses its TABS, showTab, $, el, FIELDS, LABELS.
+// Documents tab. Runs after the script of kleister_overview_accuracy.html and reuses its TABS, showTab, $, el, FIELDS.
 (() => {
-  const QUESTIONS = {
-    charity_name: "What's the charity called?", charity_number: "What's its number?", address__street_line: "Which street?",
-    address__post_town: "Which town?", address__postcode: "What's the postcode?",
-    income_annually_in_british_pounds: "How much came in?", spending_annually_in_british_pounds: "How much was spent?",
-    report_date: "When did the year end?",
-  };
   const STATUS = { correct: "right", wrong: "wrong", missed: "no answer", extra: "not in the official record", none: "nothing to find" };
-  let doc = null, boxes = null, focus = "charity_name", ticket = 0;  // the chosen question stays when the report changes
+  const BAD = ["wrong", "missed", "extra"];
+  let doc = null, boxes = null, focus = "charity_name", ticket = 0;  // the chosen field stays when the report changes
+  let list = null, filter = "all", source = "llm", openName = null;  // source: whose answers are shown, "llm" or "regex"
+
+  const now = () => (source === "regex" ? doc.regex : doc);  // text, fields and score of the chosen source
+  const isBad = (d) => d[source].status.some((s) => BAD.includes(s));
 
   const stem = (name) => name.replace(/\.pdf$/, "");
   const pageImage = (number) => `pages/${stem(doc.name)}_${number}.jpg`;
@@ -20,22 +19,35 @@
 
   // ---------------------------------------------------------------- list
 
-  function renderList(data) {
-    $("dxCount").replaceChildren(el("b", {}, "Pick a report"),
-      `${data.docs.length} of the ${data.total} test reports. One dot per question: blue is right, red is wrong, a ring is no answer.`);
-    $("dxPrompt").textContent = data.prompt;
-    $("dxDocs").replaceChildren(...data.docs.map((d) => {
-      const b = el("button", { "data-name": d.name });
+  function renderList() {
+    const bad = list.docs.filter(isBad), shown = filter === "bad" ? bad : list.docs;
+    document.querySelectorAll("#dxFilter button").forEach((b) => {
+      b.classList.toggle("on", b.dataset.filter === filter);
+      b.setAttribute("aria-pressed", String(b.dataset.filter === filter));
+      b.textContent = b.dataset.filter === "bad" ? `Badly classified ${bad.length}` : `All ${list.docs.length}`;
+    });
+    $("dxCount").textContent = `${source === "regex" ? "Regex" : "AI"} results${filter === "bad" ? ", reports with at least one field wrong or missing" : ""}. ` +
+      "One dot per field: blue is right, red is wrong, a red ring is no answer.";
+    $("dxDocs").replaceChildren(...shown.map((d) => {
+      const b = el("button", { "data-name": d.name, class: d.name === openName ? "on" : "" });
       const dots = el("span", { class: "dx-dots", "aria-hidden": "true" });
-      d.status.forEach((s, i) => dots.append(el("i", { class: s, title: `${LABELS[FIELDS[i]]}: ${STATUS[s]}` })));
+      d[source].status.forEach((s, i) => dots.append(el("i", { class: s, title: `${FIELDS[i]}: ${STATUS[s]}` })));
       const line = el("span", { class: "dx-line" });
-      line.append(dots, `${d.correct} of ${d.gold}`);
+      line.append(dots, `${d[source].correct} of ${d.gold}`);
       b.append(el("span", { class: "dx-title" }, niceName(d.title)), line);
       b.onclick = () => open(d.name);
       const li = el("li");
       li.append(b);
       return li;
     }));
+    return shown;
+  }
+
+  function setFilter(value) {
+    filter = value;
+    const shown = renderList();
+    $("dxDocs").scrollTop = 0;
+    if (shown.length && !shown.some((d) => d.name === openName)) open(shown[0].name);
   }
 
   // ---------------------------------------------------------------- one document
@@ -43,6 +55,7 @@
   async function open(name) {
     const mine = ++ticket;  // a slower answer for a document that was left in the meantime is ignored
     doc = boxes = null;
+    openName = name;
     document.querySelectorAll("#dxDocs button").forEach((b) => b.classList.toggle("on", b.dataset.name === name));
     history.replaceState(null, "", `?doc=${encodeURIComponent(name)}${location.hash}`);
     notice("");
@@ -75,13 +88,14 @@
   const niceValue = (field, v) => (["charity_name", "address__street_line", "address__post_town"].includes(field) ? niceName(v) : v);
 
   function renderSide() {
-    $("dxHead").replaceChildren(el("h2", {}, "Ask this report"), el("p", {}, `${niceName(doc.title)}: ${doc.correct} of ${doc.gold} answers right`));
+    $("dxHead").replaceChildren(el("h2", {}, source === "regex" ? "Fields from the regex" : "Fields from the AI"),
+      el("p", {}, `${niceName(doc.title)}: ${now().correct} of ${now().gold} fields right`));
     $("dxReply").textContent = doc.reply ? prettyReply(doc.reply) : "There is no saved reply for this document.";
-    $("dxCards").replaceChildren(...doc.fields.map((f) => {
+    $("dxCards").replaceChildren(...now().fields.map((f) => {
       const card = el("div", { class: "dx-card", "data-field": f.field });
       const q = el("button", { class: "dx-q" });
-      q.append(el("i", { class: f.status, title: STATUS[f.status] }), el("span", {}, QUESTIONS[f.field]),
-               f.llm === null ? el("b", { class: "none" }, "no answer") : el("b", {}, niceValue(f.field, f.llm)));
+      q.append(el("i", { class: f.status, title: STATUS[f.status] }), el("code", {}, f.field),
+               f.answer === null ? el("b", { class: "none" }, "no answer") : el("b", {}, niceValue(f.field, f.answer)));
       q.onclick = () => setFocus(focus === f.field ? null : f.field);
       card.append(q);
       return card;
@@ -89,7 +103,7 @@
     showAnswer();
   }
 
-  // the open question: one big answer, the piece of the page it came from, and whether it was right
+  // the open field: one big answer, the piece of the page it came from, and whether it was right
   function showAnswer() {
     document.querySelectorAll(".dx-card").forEach((c) => {
       const on = c.dataset.field === focus;
@@ -97,17 +111,20 @@
       c.firstChild.setAttribute("aria-expanded", String(on));
       c.querySelector(".dx-a")?.remove();
       if (!on) return;
-      const f = doc.fields.find((x) => x.field === focus);
+      const f = now().fields.find((x) => x.field === focus);
       const gold = f.gold === null ? "" : niceValue(f.field, f.gold);
       const a = el("div", { class: "dx-a" });
       c.append(a);
-      if (f.llm !== null) {
-        const text = niceValue(f.field, f.llm);
-        a.append(el("small", {}, "The AI says"), el("span", { class: `dx-big${text.length > 24 ? " long" : text.length > 11 ? " mid" : ""}` }, text));
+      if (f.answer !== null) {
+        const text = niceValue(f.field, f.answer);
+        a.append(el("small", {}, source === "regex" ? "The regex says" : "The AI says"), el("span", { class: `dx-big${text.length > 24 ? " long" : text.length > 11 ? " mid" : ""}` }, text));
         addProof(a, f);
       } else {
         a.append(el("span", { class: "dx-big mid" }, "No answer"));
-        if (f.check === "dropped") a.append(el("small", {}, `It said "${f.raw}", but that isn't in the report, so the answer was dropped.`));
+        if (f.check === "dropped") {
+          a.append(el("small", {}, source === "regex" ? `It matched "${f.raw}", but that failed the schema check, so it was dropped.`
+            : `It said "${f.raw}", but that isn't in the report, so the answer was dropped.`));
+        }
       }
       const verdict = {
         correct: "Right. It matches the official record.", wrong: `The official record says ${gold}.`,
@@ -120,6 +137,11 @@
   }
 
   function addProof(a, f) {
+    if (source === "regex") {  // the rule that fired and the piece of text it matched
+      if (f.rule) a.append(el("small", {}, f.rule));
+      if (f.evidence) a.append(el("span", { class: "dx-quote" }, f.evidence));
+      return;
+    }
     const found = boxes ? boxes[f.field] : [];
     const value = found.find((b) => b.kind === "value");
     if (!value) {  // nothing to crop on the PDF: show the words the AI quoted
@@ -157,7 +179,8 @@
     // cut the text at every span edge; each piece takes the look of the most specific span over it
     const rank = { evidence: 1, gold: 2, value: 3 };
     const all = [];
-    for (const f of doc.fields) {
+    const { text, fields } = now();
+    for (const f of fields) {
       if (focus && f.field !== focus) continue;
       for (const kind of ["evidence", "value", "gold"]) {
         if (kind === "evidence" && !focus) continue;
@@ -165,16 +188,16 @@
       }
     }
     // Python counts characters by code point, JavaScript by UTF-16 unit; convert when they differ
-    const chars = Array.from(doc.text);
-    const plain = chars.length === doc.text.length;
-    const cut = (a, b) => (plain ? doc.text.slice(a, b) : chars.slice(a, b).join(""));
+    const chars = Array.from(text);
+    const plain = chars.length === text.length;
+    const cut = (a, b) => (plain ? text.slice(a, b) : chars.slice(a, b).join(""));
     const edges = [...new Set([0, chars.length, ...all.flatMap((s) => [s.a, s.b])])].sort((x, y) => x - y);
     const out = document.createDocumentFragment();
     for (let i = 0; i + 1 < edges.length; i++) {
       const [a, b] = [edges[i], edges[i + 1]];
       const top = all.filter((s) => s.a <= a && s.b >= b).sort((x, y) => rank[y.kind] - rank[x.kind])[0];
       if (!top) { out.append(cut(a, b)); continue; }
-      const m = el("mark", { class: top.kind, title: LABELS[top.field] }, cut(a, b));
+      const m = el("mark", { class: top.kind, title: top.field }, cut(a, b));
       m.onclick = () => { if (focus !== top.field) setFocus(top.field); };
       out.append(m);
     }
@@ -197,7 +220,7 @@
   function renderBoxes() {
     for (const [field, list] of Object.entries(boxes)) {
       for (const { page, kind, box: [x0, y0, x1, y1] } of list) {
-        const b = el("div", { class: `dx-box ${kind}`, "data-field": field, title: `${LABELS[field]}${kind === "gold" ? " (gold)" : ""}`,
+        const b = el("div", { class: `dx-box ${kind}`, "data-field": field, title: `${field}${kind === "gold" ? " (gold)" : ""}`,
           style: `left:calc(${x0 * 100}% - 3px);top:calc(${y0 * 100}% - 3px);` +
                  `width:calc(${(x1 - x0) * 100}% + 6px);height:calc(${(y1 - y0) * 100}% + 6px)` });
         b.onclick = () => { if (focus !== field) setFocus(field); };
@@ -211,7 +234,8 @@
     $("dxPdf").classList.toggle("dx-focused", Boolean(focus));
     document.querySelectorAll(".dx-box").forEach((b) => b.classList.toggle("on", b.dataset.field === focus));
     const view = $("dxPanes").dataset.view;
-    if (boxes && view !== "text") {
+    notice("");
+    if (boxes && (view === "pdf" || view === "both")) {
       const f = focus && doc.fields.find((x) => x.field === focus);
       notice(f && f.raw !== null && !boxes[focus].some((b) => b.kind === "value")
         ? "This PDF's hidden text is too poor to place this answer on the page. The text view shows where it is." : "");
@@ -235,7 +259,16 @@
       b.classList.toggle("on", b.dataset.view === view);
       b.setAttribute("aria-pressed", String(b.dataset.view === view));
     });
-    if (focus) scrollToFocus();
+    const before = source;
+    source = view === "regex" ? "regex" : "llm";
+    document.querySelector(".dx").dataset.source = source;
+    $("dxQuoted").textContent = source === "regex" ? "what the rule matched" : "what it quoted";
+    if (list && source !== before) renderList();  // dots, scores and the filter follow the chosen source
+    if (doc) {
+      if (source !== before) { renderSide(); renderText(); }
+      markBoxes();
+      if (focus) scrollToFocus();
+    }
   }
 
   // ---------------------------------------------------------------- start
@@ -249,14 +282,16 @@
   TABS.push("documents");
   showTab();
   document.querySelectorAll("#dxViews button").forEach((b) => { b.onclick = () => setView(b.dataset.view); });
+  document.querySelectorAll("#dxFilter button").forEach((b) => { b.onclick = () => list && setFilter(b.dataset.filter); });
   setView("pdf");
   let started = false;
   async function start() {  // the first document (and its PDF) is only loaded once the tab is opened
     if (started || location.hash !== "#documents") return;
     started = true;
     try {
-      const data = await get("data/docs.json");
-      renderList(data);
+      const data = list = await get("data/docs.json");
+      $("dxPrompt").textContent = data.prompt;
+      renderList();
       const wanted = new URLSearchParams(location.search).get("doc");
       open(data.docs.some((d) => d.name === wanted) ? wanted : data.docs[0].name);
     } catch (e) {

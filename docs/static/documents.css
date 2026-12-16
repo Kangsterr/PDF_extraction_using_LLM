@@ -6,8 +6,10 @@
 
 /* ---------- left: reports */
 .dx-list { display: flex; flex-direction: column; min-height: 0; background: #fff; border-radius: 24px; overflow: hidden; }
-.dx-tools { padding: 20px 20px 14px; font-size: 14px; line-height: 1.45; color: var(--soft); }
-.dx-tools b { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.02em; color: var(--ink); margin-bottom: 4px; }
+.dx-tools { padding: 16px 16px 12px; font-size: 14px; line-height: 1.45; color: var(--soft); }
+.dx-tools p { margin: 10px 4px 0; }
+.dx-tools .dx-seg { flex-wrap: wrap; color: var(--ink); }
+.dx-tools .dx-seg button { padding: 6px 12px; font-size: 14.5px; }
 #dxDocs { list-style: none; margin: 0; padding: 0 10px 12px; overflow-y: auto; flex: 1; }
 #dxDocs button { display: block; width: 100%; padding: 11px 12px; text-align: left; background: none; border: 0; border-radius: 14px; }
 #dxDocs button:hover { background: #f1f8fe; }
@@ -36,7 +38,8 @@
 .dx-notice[hidden] { display: none; }
 .dx-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); border-top: 1px solid var(--line); }
 .dx-panes[data-view="both"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.dx-panes[data-view="pdf"] .dx-text, .dx-panes[data-view="text"] .dx-pdf { display: none; }
+.dx-panes[data-view="pdf"] .dx-text, .dx-panes[data-view="text"] .dx-pdf, .dx-panes[data-view="regex"] .dx-pdf { display: none; }
+.dx[data-source="regex"] .dx-ai { display: none; }
 .dx-pdf, .dx-text { overflow-y: auto; min-height: 0; padding: 18px; position: relative; }
 .dx-pdf { background: #f3f8fc; }
 .dx-text pre { max-width: 760px; margin: 0 auto; }
@@ -53,18 +56,19 @@
 .dx mark.evidence { background: #e9f5ff; }
 .dx mark.gold { background: #ffdf6b; }
 
-/* ---------- right: questions and answers */
+/* ---------- right: fields and answers */
 .dx-side { overflow-y: auto; min-height: 0; background: #fff; border-radius: 24px; padding: 20px 20px 26px; }
 #dxHead { padding: 0 8px 12px; }
 #dxHead h2 { font-size: 23px; margin: 0 0 5px; text-wrap: balance; }
 #dxHead p { margin: 0; font-size: 14.5px; color: var(--soft); }
 .dx-card { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 18px; padding: 0; margin-top: 4px; }
-.dx-q { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 22px; font-size: 15.5px; }
+.dx-q { display: grid; grid-template-columns: 10px minmax(0, 1fr); align-items: center; gap: 2px 11px; padding: 8px 14px; border-radius: 16px; }
+.dx-q code { font: 500 13.5px/1.35 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 .dx-q i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #d5dee6; }
 .dx-q i.correct { background: var(--blue); }
 .dx-q i.wrong, .dx-q i.extra { background: var(--bad); }
 .dx-q i.missed { background: #fff; box-shadow: inset 0 0 0 2px var(--bad); }
-.dx-q b { margin-left: auto; font-weight: 600; text-align: right; overflow-wrap: anywhere; max-width: 50%; line-height: 1.25; font-size: 14.5px; }
+.dx-q b { grid-column: 2; font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; font-size: 15.5px; }
 .dx-q b.none { font-weight: 400; color: var(--soft); }
 .dx-card:hover .dx-q { background: #f1f8fe; }
 .dx-card.on .dx-q { background: var(--blue); color: #fff; }
@@ -100,3 +104,7 @@
 .dx button.dx-q:hover { background: #f1f8fe; }
 .dx .dx-card.on button.dx-q { background: var(--blue); color: #fff; }
 .dx-pagenote { margin: 0 auto 12px; max-width: 860px; font-size: 14px; color: var(--soft); }
+@media (max-width: 1000px) {
+  #dxViews { flex-wrap: wrap; }
+  #dxViews button { padding: 6px 11px; font-size: 14.5px; }
+}

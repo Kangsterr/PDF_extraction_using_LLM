@@ -89,9 +89,9 @@ th.current { color: #0b4fb3 !important; }
 
 </style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Can an AI find 8 facts in a long, scanned charity report? Ask 50 real reports and see its proof.">
+<meta name="description" content="Can an AI find 8 facts in a long, scanned charity report? See its answers and proof on 50 real reports.">
 <meta property="og:title" content="PDF Extraction Project">
-<meta property="og:description" content="Can an AI find 8 facts in a long, scanned charity report? Ask 50 real reports and see its proof.">
+<meta property="og:description" content="Can an AI find 8 facts in a long, scanned charity report? See its answers and proof on 50 real reports.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a5bd8'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h8' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
@@ -143,7 +143,7 @@ th.current { color: #0b4fb3 !important; }
         <li><h3>Wrote simple rules first</h3><p>Regex rules look for phrases like "Total income". They gave us a score to beat: 0.764 on the test reports.</p></li>
         <li><h3>Tried an LLM three ways</h3><p>Sending only the best-looking parts of a report sometimes missed the right page. Sending the whole report worked best.</p></li>
         <li><h3>Read the mistakes, improved the prompt</h3><p>We added rules for streets, post towns and charities that changed number, and made the AI quote its proof.</p></li>
-        <li><h3>Ran the final test once</h3><p>On the 440 reports kept aside, the LLM scored 0.897. You can ask 50 of those reports yourself in <a href="#documents">Documents</a>.</p></li>
+        <li><h3>Ran the final test once</h3><p>On the 440 reports kept aside, the LLM scored 0.897. You can check 50 of those reports yourself, for the LLM and the regex, in <a href="#documents">Documents</a>.</p></li>
       </ol>
 
       <h2>Approaches</h2>
@@ -553,7 +553,13 @@ Promise.resolve(BENCHMARKS).then(renderBenchmarks)
 <section id="tab-documents" class="pane">
   <div class="dx">
     <aside class="dx-list">
-      <div class="dx-tools" id="dxCount"></div>
+      <div class="dx-tools">
+        <div class="dx-seg" id="dxFilter" role="group" aria-label="Filter reports">
+          <button data-filter="all">All</button>
+          <button data-filter="bad">Badly classified</button>
+        </div>
+        <p id="dxCount"></p>
+      </div>
       <ul id="dxDocs"></ul>
     </aside>
 
@@ -563,9 +569,10 @@ Promise.resolve(BENCHMARKS).then(renderBenchmarks)
           <button data-view="pdf">PDF</button>
           <button data-view="both">PDF + text</button>
           <button data-view="text">Text the AI read</button>
+          <button data-view="regex">Regex</button>
         </div>
         <div class="dx-legend">
-          <span><i class="k-evidence"></i>what it quoted</span>
+          <span><i class="k-evidence"></i><span id="dxQuoted"></span></span>
           <span><i class="k-value"></i>its answer</span>
           <span><i class="k-gold"></i>official record, if different</span>
         </div>
@@ -580,8 +587,8 @@ Promise.resolve(BENCHMARKS).then(renderBenchmarks)
     <aside class="dx-side">
       <div id="dxHead"></div>
       <div id="dxCards"></div>
-      <details><summary>The AI's full reply</summary><pre id="dxReply"></pre></details>
-      <details><summary>The prompt it was given</summary><pre id="dxPrompt"></pre></details>
+      <details class="dx-ai"><summary>The AI's full reply</summary><pre id="dxReply"></pre></details>
+      <details class="dx-ai"><summary>The prompt it was given</summary><pre id="dxPrompt"></pre></details>
     </aside>
   </div>
 </section>
