@@ -8,7 +8,7 @@
 .dx-list { display: flex; flex-direction: column; min-height: 0; background: #fff; border-radius: 24px; overflow: hidden; }
 .dx-tools { padding: 16px 16px 12px; font-size: 14px; line-height: 1.45; color: var(--soft); }
 .dx-tools p { margin: 10px 4px 0; }
-.dx-tools .dx-seg { flex-wrap: wrap; color: var(--ink); }
+.dx-tools .dx-seg { color: var(--ink); }
 .dx-tools .dx-seg button { padding: 6px 12px; font-size: 14.5px; }
 #dxDocs { list-style: none; margin: 0; padding: 0 10px 12px; overflow-y: auto; flex: 1; }
 #dxDocs button { display: block; width: 100%; padding: 11px 12px; text-align: left; background: none; border: 0; border-radius: 14px; }
@@ -25,7 +25,7 @@
 /* ---------- middle: PDF and text */
 .dx-view { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #fff; border-radius: 24px; overflow: hidden; }
 .dx-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 18px; }
-.dx-seg { display: flex; gap: 4px; }
+.dx-seg { display: flex; flex-wrap: wrap; gap: 4px; }
 .dx-seg button { border: 0; background: none; border-radius: 20px; padding: 7px 15px; font-size: 15px; white-space: nowrap; }
 .dx-seg button:hover { background: #f1f8fe; }
 .dx-seg button.on { background: var(--sky); font-weight: 600; }
@@ -104,7 +104,4 @@
 .dx button.dx-q:hover { background: #f1f8fe; }
 .dx .dx-card.on button.dx-q { background: var(--blue); color: #fff; }
 .dx-pagenote { margin: 0 auto 12px; max-width: 860px; font-size: 14px; color: var(--soft); }
-@media (max-width: 1000px) {
-  #dxViews { flex-wrap: wrap; }
-  #dxViews button { padding: 6px 11px; font-size: 14.5px; }
-}
+@media (max-width: 1350px) { #dxViews button { padding: 6px 11px; font-size: 14.5px; } }
