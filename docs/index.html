@@ -154,8 +154,7 @@ th.current { color: #0b4fb3 !important; }
       <h2>The 3 LLM approaches compared</h2>
       <div class="box"><div id="llmCompareTest"></div></div>
       <div id="llmCompareTrain" hidden></div>
-      <p class="muted">Measured on the 440 test reports. Score, tokens and time are different units, so each group has its own scale.
-        Tokens and time are per report.</p>
+      <p class="muted">Measured on the 440 test reports. Tokens and time are per report. Each chart has its own scale.</p>
       <p class="muted">Micro F1: exact match. Tokens: input tokens per document, estimated as characters / 4 plus the ~5,500-token
         system prompt. Time: seconds per document with 3 documents processed in parallel; measured per document for the chunk
         approaches on test, estimated from when each reply arrived otherwise. Times depend on how busy the model was.</p>
@@ -164,7 +163,7 @@ th.current { color: #0b4fb3 !important; }
       <p class="lead">To build a PDF extractor I needed real documents and the right answers to check against.
         <a href="https://github.com/applicaai/kleister-charity">Kleister-Charity</a> is a public dataset that has both.</p>
       <ol class="built">
-        <li><h3>Got real PDFs with known answers</h3><p>Charity reports with the 8 facts for each one. About 1,700 are training reports to build with, and I kept 440 others aside as a final test.</p></li>
+        <li><h3>Got real PDFs with known answers</h3><p>The dataset has two separate sets of charity reports, with the 8 facts for each report: about 1,700 for training and 440 for testing. I built with the first set and saved the second for the final test.</p></li>
         <li><h3>Wrote simple rules first</h3><p>Regex rules look for phrases like "Total income". They gave me a score to beat: 0.764 on the test reports.</p></li>
         <li><h3>Tried an LLM three ways</h3><p>Sending only the best-looking parts of a report sometimes missed the right page. Sending the whole report worked best.</p></li>
         <li><h3>Read the mistakes, improved the prompt</h3><p>I added rules for streets, post towns and charities that changed number, and made the LLM quote its proof.</p></li>
