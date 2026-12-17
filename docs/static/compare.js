@@ -1,11 +1,11 @@
-// The two bar graphs under "The 3 LLM approaches compared": one for train, one for test.
+// The bar graph under "The 3 LLM approaches compared", on the test reports.
 // Runs after the script of kleister_overview_accuracy.html, uses its BENCHMARKS numbers and replaces its 6 small charts.
 (() => {
   const APPROACHES = [["LLM, 2 calls with chunks", "Chunks, 2 calls"], ["LLM, 1 call with chunks", "Chunks, 1 call"], ["LLM, whole document", "Whole document"]];
-  const sets = { llmCompareTrain: BENCHMARKS.tuning.llm_compare, llmCompareTest: BENCHMARKS.final.test.llm_compare };
+  const sets = { llmCompareTest: BENCHMARKS.final.test.llm_compare };
   const largest = (key) => Math.max(...Object.values(sets).flatMap((set) => Object.values(set).map((c) => c[key])));
 
-  // Each group has its own scale (different units), starting at 0 and the same in both graphs.
+  // Each group has its own scale (different units), starting at 0.
   const GROUPS = [
     { key: "f1", title: "F1 score", hint: "higher is better", full: 1, show: (v) => v.toFixed(3) },
     { key: "tokens", title: "Input tokens", hint: "lower is cheaper", full: largest("tokens"), show: (v) => `${(v / 1000).toFixed(1)}k` },

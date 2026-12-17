@@ -1,15 +1,20 @@
-// Documents tab. Runs after the script of kleister_overview_accuracy.html and reuses its TABS, showTab, $, el, FIELDS.
+// The PDF viewer on the Accuracy tab: one report with its answers. Runs after the script of kleister_overview_accuracy.html and
+// reuses its showTab, $, el, FIELDS. The list of reports on its left comes from spread.js, which opens reports with viewer.show().
+const niceName = (t) => t.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (m, a, b) => a + b.toUpperCase())
+  .replace(/\b(Of|And|The|For|In)\b/g, (w, _, at) => (at ? w.toLowerCase() : w));
+const viewer = {};
+
 (() => {
   const STATUS = { correct: "right", wrong: "wrong", missed: "no answer", extra: "not in the official record", none: "nothing to find" };
-  const BAD = ["wrong", "missed", "extra"];
-  let doc = null, boxes = null, focus = "charity_name", ticket = 0;  // the chosen field stays when the report changes
-  let list = null, filter = "all", source = "llm", openName = null;  // source: whose answers are shown, "llm" or "regex"
+  let doc = null, boxes = null, focus = "charity_name", ticket = 0;
+  let source = "llm";  // whose answers are shown, "llm" or "regex"
+  let chunks = null;  // 0 or 1 when the list is about the chunk versions (2 calls, 1 call): their answer is added under the final one
+  let waiting = null;  // the report to load once the Accuracy tab is opened
 
   const now = () => (source === "regex" ? doc.regex : doc);  // text, fields and score of the chosen source
-  const isBad = (d) => d[source].status.some((s) => BAD.includes(s));
 
   const stem = (name) => name.replace(/\.pdf$/, "");
-  const pageImage = (number) => `pages/${stem(doc.name)}_${number}.jpg`;
+  const pageImage = (number) => `pages/${stem(doc.name)}_${number}.webp`;
 
   async function get(path) {
     const r = await fetch(path);
@@ -17,49 +22,16 @@
     return r.json();
   }
 
-  // ---------------------------------------------------------------- list
-
-  function renderList() {
-    const bad = list.docs.filter(isBad), shown = filter === "bad" ? bad : list.docs;
-    document.querySelectorAll("#dxFilter button").forEach((b) => {
-      b.classList.toggle("on", b.dataset.filter === filter);
-      b.setAttribute("aria-pressed", String(b.dataset.filter === filter));
-      b.textContent = b.dataset.filter === "bad" ? `Badly classified ${bad.length}` : `All ${list.docs.length}`;
-    });
-    $("dxCount").textContent = `${source === "regex" ? "Regex" : "AI"} results${filter === "bad" ? ", reports with at least one field wrong or missing" : ""}. ` +
-      "One dot per field: blue is right, red is wrong, a red ring is no answer.";
-    $("dxDocs").replaceChildren(...shown.map((d) => {
-      const b = el("button", { "data-name": d.name, class: d.name === openName ? "on" : "" });
-      const dots = el("span", { class: "dx-dots", "aria-hidden": "true" });
-      d[source].status.forEach((s, i) => dots.append(el("i", { class: s, title: `${FIELDS[i]}: ${STATUS[s]}` })));
-      const line = el("span", { class: "dx-line" });
-      line.append(dots, `${d[source].correct} of ${d.gold}`);
-      b.append(el("span", { class: "dx-title" }, niceName(d.title)), line);
-      b.onclick = () => open(d.name);
-      const li = el("li");
-      li.append(b);
-      return li;
-    }));
-    return shown;
-  }
-
-  function setFilter(value) {
-    filter = value;
-    const shown = renderList();
-    $("dxDocs").scrollTop = 0;
-    if (shown.length && !shown.some((d) => d.name === openName)) open(shown[0].name);
-  }
-
   // ---------------------------------------------------------------- one document
 
   async function open(name) {
     const mine = ++ticket;  // a slower answer for a document that was left in the meantime is ignored
     doc = boxes = null;
-    openName = name;
     document.querySelectorAll("#dxDocs button").forEach((b) => b.classList.toggle("on", b.dataset.name === name));
     history.replaceState(null, "", `?doc=${encodeURIComponent(name)}${location.hash}`);
     notice("");
     $("dxPdf").replaceChildren(el("div", { class: "dx-empty" }, "Loading the report…"));
+    if (!$("dxFacts").children.length) $("dxHead").replaceChildren(el("h3", {}, "Loading…"));
     try {
       const d = await get(`data/${stem(name)}.json`);
       if (mine !== ticket) return;
@@ -83,82 +55,48 @@
     $("dxNotice").hidden = !text;
   }
 
-  const niceName = (t) => t.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (m, a, b) => a + b.toUpperCase())
-    .replace(/\b(Of|And|The|For|In)\b/g, (w, _, at) => (at ? w.toLowerCase() : w));
   const niceValue = (field, v) => (["charity_name", "address__street_line", "address__post_town"].includes(field) ? niceName(v) : v);
 
   function renderSide() {
-    $("dxHead").replaceChildren(el("h2", {}, source === "regex" ? "Fields from the regex" : "Fields from the AI"),
-      el("p", {}, `${niceName(doc.title)}: ${now().correct} of ${now().gold} fields right`));
+    $("dxHead").replaceChildren(el("h3", {}, niceName(doc.title)),
+      el("p", {}, `${source === "regex" ? "Regex" : "LLM"}: ${now().correct} of ${now().gold} facts right`));
     $("dxReply").textContent = doc.reply ? prettyReply(doc.reply) : "There is no saved reply for this document.";
-    $("dxCards").replaceChildren(...now().fields.map((f) => {
-      const card = el("div", { class: "dx-card", "data-field": f.field });
-      const q = el("button", { class: "dx-q" });
-      q.append(el("i", { class: f.status, title: STATUS[f.status] }), el("code", {}, f.field),
-               f.answer === null ? el("b", { class: "none" }, "no answer") : el("b", {}, niceValue(f.field, f.answer)));
-      q.onclick = () => setFocus(focus === f.field ? null : f.field);
-      card.append(q);
-      return card;
+    $("dxFacts").replaceChildren(...now().fields.map((f) => {
+      const b = el("button", { type: "button", "data-field": f.field, title: `${LABELS[f.field]}: ${STATUS[f.status]}` });
+      b.append(el("i", { class: f.status }), LABELS[f.field]);
+      b.onclick = () => setFocus(f.field);
+      return b;
     }));
     showAnswer();
   }
 
-  // the open field: one big answer, the piece of the page it came from, and whether it was right
+  // the chosen fact: the answer, whether it was right, and the words it came from
   function showAnswer() {
-    document.querySelectorAll(".dx-card").forEach((c) => {
-      const on = c.dataset.field === focus;
-      c.classList.toggle("on", on);
-      c.firstChild.setAttribute("aria-expanded", String(on));
-      c.querySelector(".dx-a")?.remove();
-      if (!on) return;
-      const f = now().fields.find((x) => x.field === focus);
-      const gold = f.gold === null ? "" : niceValue(f.field, f.gold);
-      const a = el("div", { class: "dx-a" });
-      c.append(a);
-      if (f.answer !== null) {
-        const text = niceValue(f.field, f.answer);
-        a.append(el("small", {}, source === "regex" ? "The regex says" : "The AI says"), el("span", { class: `dx-big${text.length > 24 ? " long" : text.length > 11 ? " mid" : ""}` }, text));
-        addProof(a, f);
-      } else {
-        a.append(el("span", { class: "dx-big mid" }, "No answer"));
-        if (f.check === "dropped") {
-          a.append(el("small", {}, source === "regex" ? `It matched "${f.raw}", but that failed the schema check, so it was dropped.`
-            : `It said "${f.raw}", but that isn't in the report, so the answer was dropped.`));
-        }
-      }
-      const verdict = {
-        correct: "Right. It matches the official record.", wrong: `The official record says ${gold}.`,
-        missed: `The official record says ${gold}.`, extra: "The official record has nothing here, so this counts as wrong.",
-        none: "Right. The official record has nothing here either.",
-      }[f.status];
-      a.append(el("span", { class: `dx-verdict ${f.status}` }, verdict));
-      if (f.status === "wrong" || f.status === "missed") a.append(el("span", { class: "dx-why" }, f.note));
-    });
-  }
-
-  function addProof(a, f) {
-    if (source === "regex") {  // the rule that fired and the piece of text it matched
-      if (f.rule) a.append(el("small", {}, f.rule));
-      if (f.evidence) a.append(el("span", { class: "dx-quote" }, f.evidence));
-      return;
+    document.querySelectorAll("#dxFacts button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.field === focus)));
+    const f = now().fields.find((x) => x.field === focus), regex = source === "regex";
+    const gold = f.gold === null ? "" : niceValue(f.field, f.gold);
+    const say = el("div", { class: "dx-say" }), why = el("div", { class: "dx-why" });
+    say.append(el("small", {}, regex ? "The regex says" : "The LLM says"), el("b", {}, f.answer === null ? "No answer" : niceValue(f.field, f.answer)));
+    why.append(el("b", { class: f.status }, {
+      correct: "Right. It matches the gold value.", wrong: `Wrong. The gold value is ${gold}.`, missed: `Missed. The gold value is ${gold}.`,
+      extra: "There is no gold value here, so this counts as wrong.", none: "Right. There is no gold value here either.",
+    }[f.status]));
+    if (f.status === "wrong" || f.status === "missed") why.append(el("span", {}, f.note));
+    if (f.answer === null && f.check === "dropped") {
+      why.append(el("span", {}, regex ? `It matched "${f.raw}", but that failed the schema check, so it was dropped.`
+        : `It said "${f.raw}", but that isn't in the report, so the answer was dropped.`));
     }
-    const found = boxes ? boxes[f.field] : [];
-    const value = found.find((b) => b.kind === "value");
-    if (!value) {  // nothing to crop on the PDF: show the words the AI quoted
-      if (f.evidence) a.append(el("small", {}, "because the report says"), el("span", { class: "dx-quote" }, f.evidence));
-      return;
+    if (chunks !== null && !regex) {
+      const [status, answer] = doc.chunks[chunks][FIELDS.indexOf(f.field)];
+      why.append(el("span", { class: "dx-chunk" }, `With chunks, ${chunks ? "1 call" : "2 calls"}: ${answer === null ? "no answer" : niceValue(f.field, answer)} (${
+        { correct: "right", wrong: "wrong", missed: "missed", extra: "no gold value", none: "right" }[status]}).`));
     }
-    const mid = (b) => (b[1] + b[3]) / 2;
-    const row = found.filter((b) => b.page === value.page && b.kind !== "gold" && Math.abs(mid(b.box) - mid(value.box)) < 0.01);
-    const x0 = Math.max(0, Math.min(...row.map((b) => b.box[0])) - 0.03), x1 = Math.min(1, Math.max(...row.map((b) => b.box[2])) + 0.03);
-    const crop = el("span", { class: "dx-crop" });
-    a.append(el("small", {}, `because page ${value.page + 1} says`), crop);
-    const [, pw, ph] = doc.pages.find(([n]) => n === value.page), w = crop.clientWidth, h = crop.clientHeight;
-    const W = Math.min(w / (x1 - x0), w * 2.2), H = (W * ph) / pw;  // zoom until the quoted row fills the width
-    const left = Math.min(Math.max(0, ((x0 + x1) / 2) * W - w / 2), W - w), top = Math.min(Math.max(0, mid(value.box) * H - h / 2), H - h);
-    const [bx0, by0, bx1, by1] = value.box;
-    crop.append(el("img", { alt: `Part of page ${value.page + 1}`, src: pageImage(value.page), style: `width:${W}px;height:${H}px;left:${-left}px;top:${-top}px` }),
-      el("i", { style: `left:${bx0 * W - left - 3}px;top:${by0 * H - top - 2}px;width:${(bx1 - bx0) * W + 6}px;height:${(by1 - by0) * H + 4}px` }));
+    const quoted = !regex && boxes[f.field].find((b) => b.kind === "evidence");  // where the quote is on the PDF
+    if (f.evidence) {
+      const quote = f.evidence.replace(/\s+/g, " ");
+      why.append(el("span", { class: "dx-quote", title: f.evidence }, `${regex ? "Matched" : quoted ? `From page ${quoted.page + 1}` : "It quoted"}: “${quote}”`));
+    }
+    $("dxAnswer").replaceChildren(say, why);
   }
 
   function prettyReply(reply) {
@@ -206,7 +144,7 @@
 
   function renderPages() {  // only the pages that hold an answer
     if (!doc.pages.length) {
-      $("dxPdf").replaceChildren(el("div", { class: "dx-empty" }, "No answer could be placed on this PDF's pages. The text view shows them."));
+      $("dxPdf").replaceChildren(el("div", { class: "dx-empty" }, "No answer could be placed on this PDF's pages. Choose Text to see them."));
       return;
     }
     const note = el("p", { class: "dx-pagenote" }, `Showing the ${doc.pages.length === 1 ? "page" : `${doc.pages.length} pages`} with answers, out of ${doc.page_count}.`);
@@ -238,7 +176,7 @@
     if (boxes && (view === "pdf" || view === "both")) {
       const f = focus && doc.fields.find((x) => x.field === focus);
       notice(f && f.raw !== null && !boxes[focus].some((b) => b.kind === "value")
-        ? "This PDF's hidden text is too poor to place this answer on the page. The text view shows where it is." : "");
+        ? "I couldn't find this exact answer on the PDF's pages, so it isn't marked." : "");
     }
   }
 
@@ -261,9 +199,7 @@
     });
     const before = source;
     source = view === "regex" ? "regex" : "llm";
-    document.querySelector(".dx").dataset.source = source;
     $("dxQuoted").textContent = source === "regex" ? "what the rule matched" : "what it quoted";
-    if (list && source !== before) renderList();  // dots, scores and the filter follow the chosen source
     if (doc) {
       if (source !== before) { renderSide(); renderText(); }
       markBoxes();
@@ -279,26 +215,46 @@
     $("repoLink").href = `https://github.com/${pagesHost[1]}/${location.pathname.split("/")[1] || location.hostname}`;
   }
 
-  TABS.push("documents");
-  showTab();
   document.querySelectorAll("#dxViews button").forEach((b) => { b.onclick = () => setView(b.dataset.view); });
-  document.querySelectorAll("#dxFilter button").forEach((b) => { b.onclick = () => list && setFilter(b.dataset.filter); });
   setView("pdf");
-  let started = false;
-  async function start() {  // the first document (and its PDF) is only loaded once the tab is opened
-    if (started || location.hash !== "#documents") return;
-    started = true;
-    try {
-      const data = list = await get("data/docs.json");
-      $("dxPrompt").textContent = data.prompt;
-      renderList();
-      const wanted = new URLSearchParams(location.search).get("doc");
-      open(data.docs.some((d) => d.name === wanted) ? wanted : data.docs[0].name);
-    } catch (e) {
-      started = false;
-      notice(`Could not load the documents: ${e.message}`);
-    }
+
+  function load() {  // nothing is loaded before the Accuracy tab is opened
+    if (!waiting || !$("tab-accuracy").classList.contains("active")) return;
+    const name = waiting;
+    waiting = null;
+    open(name);
+    if (!$("dxPrompt").textContent) get("data/prompt.json").then((d) => { $("dxPrompt").textContent = d.prompt; }).catch(() => {});
   }
-  window.addEventListener("hashchange", start);
-  start();
+
+  // Opens one report at one field. method: whose mistakes the list is about, in the order of SPREAD (0 final, 1 and 2 chunks, 3 regex).
+  viewer.show = (name, field, method) => {
+    focus = field;
+    chunks = method === 1 || method === 2 ? method - 1 : null;
+    const view = $("dxPanes").dataset.view;
+    if (method === 3) setView("regex");
+    else if (view === "regex") setView("pdf");
+    waiting = name;
+    load();
+  };
+
+  // No report in the list has its PDF here.
+  viewer.clear = () => {
+    ticket += 1;
+    doc = boxes = waiting = null;
+    notice("");
+    for (const id of ["dxFacts", "dxAnswer", "dxPre", "dxReply"]) $(id).replaceChildren();
+    $("dxHead").replaceChildren(el("h3", {}, "No PDF to show"), el("p", {}, "Select another number in the table."));
+    $("dxPdf").replaceChildren(el("div", { class: "dx-empty" }, "None of these reports has its PDF on this site."));
+  };
+
+  // The viewer used to be a tab of its own; old links to it still work.
+  function route() {
+    const old = location.hash === "#documents";
+    if (old) history.replaceState(null, "", `${location.search}#accuracy`);
+    showTab();
+    load();
+    if (old) $("viewer").scrollIntoView();
+  }
+  window.addEventListener("hashchange", route);
+  route();
 })();

@@ -1,6 +1,6 @@
 # PDF Extraction using LLM
 
-Can an AI find 8 facts in a long, scanned PDF, and prove where it found them?
+Can an LLM find 8 facts in a long, scanned PDF, and prove where it found them?
 
 This project pulls the name, charity number, address, income, spending and year end out of UK charity annual reports.
 It compares hand-written regex rules with an LLM (Claude Sonnet 5.5), using the public
@@ -37,4 +37,4 @@ with this project's own scorer, so they are not an official leaderboard result.
 ## Data
 
 The reports are public documents from the Charity Commission for England and Wales, taken from the Kleister-Charity dataset.
-The website shows 50 of them, and only the pages that hold an answer. The dataset itself is not copied here.
+The website shows 433 of the 440 test reports, and only the pages that hold an answer. The dataset itself is not copied here.
